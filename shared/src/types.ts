@@ -1,0 +1,604 @@
+export const BOOKING_STATUSES = [
+  "Draft",
+  "Upcoming",
+  "Ongoing",
+  "Delivered",
+  "Partially delivered",
+  "Postponed",
+  "Completed",
+  "Cancelled",
+  "Pending Cancel",
+  "Overdue",
+] as const;
+
+export type BookingStatus = (typeof BOOKING_STATUSES)[number];
+
+export const CALC_METHODS = ["Day", "Week", "Month", "Hour", "Flat"] as const;
+export type CalcMethodType = (typeof CALC_METHODS)[number];
+
+export const DISCOUNT_TYPES = ["PERCENT", "FLAT"] as const;
+export type DiscountType = (typeof DISCOUNT_TYPES)[number];
+
+export const RECORD_TYPES = ["rentout", "quotation"] as const;
+export type RecordType = (typeof RECORD_TYPES)[number];
+
+export const RENTOUT_METHODS = ["day_hour", "month"] as const;
+export type RentoutMethod = (typeof RENTOUT_METHODS)[number];
+
+export const DURATION_UNITS = ["hour", "day", "week", "month"] as const;
+export type DurationUnit = (typeof DURATION_UNITS)[number];
+
+export const PAYMENT_PURPOSES = ["deposit", "payment", "deposit_refund", "refund"] as const;
+export type PaymentPurpose = (typeof PAYMENT_PURPOSES)[number];
+
+export const PAYMENT_MODES = ["cash", "upi", "bank_transfer", "cheque", "other"] as const;
+export type PaymentMode = (typeof PAYMENT_MODES)[number];
+
+export const PRICING_DISCOUNT_TYPES = ["percent", "amount"] as const;
+export type PricingDiscountType = (typeof PRICING_DISCOUNT_TYPES)[number];
+
+export const ROUND_OFF_MODES = ["nearest_ten", "nearest_one"] as const;
+export type RoundOffMode = (typeof ROUND_OFF_MODES)[number];
+
+export const CALENDAR_VIEWS = ["timeline", "month", "agenda"] as const;
+export type CalendarViewMode = (typeof CALENDAR_VIEWS)[number];
+
+export interface BranchDTO {
+  id: number;
+  name: string;
+}
+
+export interface CategoryDTO {
+  id: number;
+  name: string;
+}
+
+export interface BrandDTO {
+  id: number;
+  name: string;
+}
+
+export interface UserDTO {
+  id: number;
+  name: string;
+}
+
+export interface CalculationMethodDTO {
+  id?: number;
+  method: CalcMethodType;
+  priceCents: number;
+  priceWithGstCents: number;
+}
+
+export interface AssetImageDTO {
+  id?: number;
+  url: string;
+  sortOrder: number;
+}
+
+export interface PackageItemDTO {
+  id?: number;
+  name: string;
+  quantity: number;
+}
+
+export interface AssetLinkDTO {
+  id?: number;
+  label: string;
+  url: string;
+}
+
+export interface StockDTO {
+  branchId: number;
+  branchName?: string;
+  quantity: number;
+  underMaintenance: number;
+}
+
+export interface AssetDTO {
+  id: number;
+  name: string;
+  barcode: string | null;
+  purchasePriceCents: number | null;
+  purchaseDate: string | null;
+  unit: string | null;
+  description: string | null;
+  brandId: number | null;
+  brandName?: string | null;
+  model: string | null;
+  categoryId: number | null;
+  categoryName?: string | null;
+  hsnCode: string | null;
+  depositCents: number | null;
+  gstPercentBasisPoints: number;
+  discountType: DiscountType | null;
+  discountValue: number | null;
+  noInventoryTracking: boolean;
+  enableSerialNumber: boolean;
+  images: AssetImageDTO[];
+  calculationMethods: CalculationMethodDTO[];
+  packageItems: PackageItemDTO[];
+  assetLinks: AssetLinkDTO[];
+  stocks: StockDTO[];
+  totalQuantity: number;
+  availableQuantity: number;
+  underMaintenanceQuantity: number;
+  totalRentals?: number;
+}
+
+export const CUSTOMER_TYPES = ["individual", "business"] as const;
+export type CustomerType = (typeof CUSTOMER_TYPES)[number];
+
+export interface CustomerCategoryDTO {
+  id: number;
+  name: string;
+}
+
+export interface CustomerAddressDTO {
+  id?: number;
+  addressLine1: string;
+  addressLine2: string | null;
+  landmark: string | null;
+  city: string | null;
+  state: string | null;
+  country: string | null;
+  zipCode: string | null;
+  addressType: string | null;
+  isBillingAddress: boolean;
+  isShippingAddress: boolean;
+}
+
+export interface CustomerDocumentDTO {
+  id: number;
+  label: string | null;
+  url: string;
+  uploadedAt: string;
+}
+
+export interface CustomerDTO {
+  id: number;
+  customerType: CustomerType;
+  name: string;
+  mobile: string | null;
+  alternateMobile1: string | null;
+  alternateMobile2: string | null;
+  email: string | null;
+  dateOfBirth: string | null;
+  customerCategoryId: number | null;
+  customerCategoryName?: string | null;
+  customerImageUrl: string | null;
+  gstNumber: string | null;
+  aadhaarNumber: string | null;
+  isActive: boolean;
+  verified: boolean;
+  signatureUrl: string | null;
+  homeBranchId: number | null;
+  /** Derived from `addresses` — the row flagged isBillingAddress, formatted as one line. Kept for the Rentout/Quotation auto-fill flow. */
+  billingAddress: string | null;
+  /** Derived from `addresses` — the row flagged isShippingAddress, formatted as one line. Kept for the Rentout/Quotation auto-fill flow. */
+  shippingAddress: string | null;
+  addresses: CustomerAddressDTO[];
+  documents: CustomerDocumentDTO[];
+  totalRentals?: number;
+  createdAt: string;
+}
+
+export interface RentoutLineItemDTO {
+  id?: number;
+  assetId: number;
+  assetName?: string;
+  unit: string | null;
+  transportDate: string | null;
+  rentFrom: string;
+  rentTo: string;
+  qty: number;
+  branchId: number;
+  serialNo: string | null;
+  assetPriceCents: number;
+  totalPriceCents: number;
+  depositCents: number;
+  totalDepositCents: number;
+  comment: string | null;
+}
+
+export interface RentoutPricingDTO {
+  rentAmountCents: number;
+  discountType: PricingDiscountType | null;
+  discountValue: number;
+  shippingAmountCents: number;
+  labourChargesCents: number;
+  gstEnabled: boolean;
+  gstPercentBasisPoints: number;
+  cgstAmountCents: number;
+  sgstAmountCents: number;
+  roundOffEnabled: boolean;
+  roundOffMode: RoundOffMode | null;
+  totalAmountCents: number;
+  grandTotalCents: number;
+  depositTotalCents: number;
+}
+
+export interface PaymentDTO {
+  id: number;
+  rentoutId: string;
+  amountCents: number;
+  paymentDate: string;
+  paidBy: string | null;
+  paymentPurpose: PaymentPurpose;
+  paymentMode: PaymentMode;
+  referenceNumber: string | null;
+  notes: string | null;
+  receiptFileUrl: string | null;
+  createdById: number | null;
+  createdByName?: string | null;
+  createdAt: string;
+}
+
+export interface RentoutDTO {
+  id: string;
+  type: RecordType;
+  customerId: number;
+  customerName: string;
+  customerMobile?: string | null;
+  assignedToId: number | null;
+  assignedToName?: string | null;
+  createdById: number | null;
+  createdByName?: string | null;
+  status: BookingStatus;
+  rentoutMethod: RentoutMethod;
+  transportDate: string | null;
+  transportType: string | null;
+  bookingDate: string;
+  rentFrom: string;
+  rentTo: string;
+  rentalDurationValue: number | null;
+  rentalDurationUnit: DurationUnit | null;
+  referralPerson: string | null;
+  sourceCode: string | null;
+  branchId: number;
+  branchName?: string;
+  billingAddress: string | null;
+  shippingAddress: string | null;
+  rentalPurpose: string | null;
+  notes: string | null;
+  termsTemplate: string | null;
+  orderSource: string | null;
+  convertedFromId: string | null;
+  createdAt: string;
+  updatedAt: string;
+  lineItems: RentoutLineItemDTO[];
+  pricing: RentoutPricingDTO | null;
+  deposited: number;
+  paid: number;
+  rentBalanceOrRefund: number;
+}
+
+export interface RentoutListRowDTO {
+  id: string;
+  type: RecordType;
+  rentalPurpose: string | null;
+  rentFrom: string;
+  rentTo: string;
+  transportType: string | null;
+  customerName: string;
+  customerMobile: string | null;
+  assignedToName: string | null;
+  grandTotalCents: number;
+  paidCents: number;
+  rentBalanceOrRefundCents: number;
+  status: BookingStatus;
+  orderSource: string | null;
+  referralPerson: string | null;
+  notes: string | null;
+  bookingDate: string;
+  shippingAmountCents: number;
+  labourChargesCents: number;
+  depositTotalCents: number;
+  branchId: number;
+}
+
+export interface CalendarBookingDTO {
+  bookingId: string;
+  recordType: RecordType;
+  assetId: number;
+  assetName: string;
+  customerName: string;
+  rentFrom: string;
+  rentTo: string;
+  status: BookingStatus;
+  branchId: number;
+}
+
+export interface FleetHealthDTO {
+  available: number;
+  rentedOut: number;
+  underMaintenance: number;
+}
+
+export interface AttentionStripDTO {
+  dueOutToday: number;
+  dueBackToday: number;
+  overdue: number;
+}
+
+export interface KpiTrendDTO {
+  value: number;
+  previousValue: number;
+  direction: "up" | "flat" | "down";
+}
+
+export interface DashboardSummaryDTO {
+  attentionStrip: AttentionStripDTO;
+  customers: KpiTrendDTO;
+  activeRentouts: KpiTrendDTO;
+  openQuotations: KpiTrendDTO;
+  revenueMtd: KpiTrendDTO;
+}
+
+export interface RevenueTrendPointDTO {
+  date: string;
+  amount: number;
+}
+
+// ---------------------------------------------------------------------------
+// Inventory module
+// ---------------------------------------------------------------------------
+
+export const ADJUSTMENT_SOURCES = [
+  "asset_creation",
+  "manual_correction",
+  "purchase_order",
+  "transfer_order",
+  "return_order",
+] as const;
+export type AdjustmentSource = (typeof ADJUSTMENT_SOURCES)[number];
+
+export const ADJUSTMENT_STATUSES = ["draft", "approved"] as const;
+export type AdjustmentStatus = (typeof ADJUSTMENT_STATUSES)[number];
+
+export const TRANSFER_STATUSES = ["draft", "in_transit", "partially_delivered", "delivered", "received"] as const;
+export type TransferStatus = (typeof TRANSFER_STATUSES)[number];
+
+export const PURCHASE_ORDER_STATUSES = ["draft", "ordered", "partially_received", "received", "cancelled"] as const;
+export type PurchaseOrderStatus = (typeof PURCHASE_ORDER_STATUSES)[number];
+
+export const PO_PAYMENT_STATUSES = ["unpaid", "partial", "paid"] as const;
+export type PoPaymentStatus = (typeof PO_PAYMENT_STATUSES)[number];
+
+export const RETURN_ORDER_STATUSES = ["draft", "submitted", "completed"] as const;
+export type ReturnOrderStatus = (typeof RETURN_ORDER_STATUSES)[number];
+
+export interface SupplierDTO {
+  id: number;
+  name: string;
+  contactInfo: string | null;
+}
+
+export interface AdjustmentOrderItemDTO {
+  id?: number;
+  assetId: number;
+  assetName?: string;
+  quantity: number;
+  serials: string[];
+}
+
+export interface AdjustmentOrderDTO {
+  id: string;
+  adjustmentDate: string;
+  branchId: number;
+  branchName?: string;
+  source: AdjustmentSource;
+  sourceRefId: string | null;
+  reason: string | null;
+  notes: string | null;
+  createdById: number | null;
+  createdByName?: string | null;
+  status: AdjustmentStatus;
+  createdAt: string;
+  items: AdjustmentOrderItemDTO[];
+}
+
+export interface TransferOrderItemDTO {
+  id?: number;
+  assetId: number;
+  assetName?: string;
+  transferQty: number;
+  deliveredQty: number;
+  receivedQty: number;
+}
+
+export interface TransferOrderDTO {
+  id: string;
+  orderDate: string;
+  deliveryDate: string | null;
+  receiveDate: string | null;
+  fromBranchId: number;
+  fromBranchName?: string;
+  fromBranchResponsibleId: number | null;
+  fromBranchResponsibleName?: string | null;
+  toBranchId: number;
+  toBranchName?: string;
+  toBranchResponsibleId: number | null;
+  toBranchResponsibleName?: string | null;
+  notes: string | null;
+  status: TransferStatus;
+  createdAt: string;
+  items: TransferOrderItemDTO[];
+}
+
+export interface PurchaseOrderItemDTO {
+  id?: number;
+  assetId: number;
+  assetName?: string;
+  qty: number;
+  receivedQty: number;
+  unitPriceCents: number;
+  discountCents: number;
+  totalCents: number;
+}
+
+export interface PurchaseOrderPaymentDTO {
+  id: number;
+  amountCents: number;
+  paymentDate: string;
+  paymentMode: string;
+  referenceNumber: string | null;
+  notes: string | null;
+  createdAt: string;
+}
+
+export interface PurchaseOrderDTO {
+  id: string;
+  supplierId: number;
+  supplierName?: string;
+  orderDate: string;
+  expectedDelivery: string | null;
+  branchId: number;
+  branchName?: string;
+  responsibleId: number | null;
+  responsibleName?: string | null;
+  gstPercentBasisPoints: number;
+  shippingAmountCents: number;
+  notes: string | null;
+  termsAndConditions: string | null;
+  subtotalCents: number;
+  grandTotalCents: number;
+  paidAmountCents: number;
+  paymentStatus: PoPaymentStatus;
+  status: PurchaseOrderStatus;
+  createdAt: string;
+  items: PurchaseOrderItemDTO[];
+  payments: PurchaseOrderPaymentDTO[];
+}
+
+export interface ReturnOrderItemDTO {
+  id?: number;
+  assetId: number;
+  assetName?: string;
+  returnQty: number;
+  serialNumber: string | null;
+  unitPriceCents: number;
+  totalCents: number;
+}
+
+export interface ReturnOrderDTO {
+  id: string;
+  returnDate: string;
+  supplierId: number;
+  supplierName?: string;
+  branchId: number;
+  branchName?: string;
+  purchaseOrderId: string | null;
+  reason: string;
+  gstPercentBasisPoints: number;
+  shippingAmountCents: number;
+  notes: string | null;
+  subtotalCents: number;
+  grandTotalCents: number;
+  status: ReturnOrderStatus;
+  createdAt: string;
+  items: ReturnOrderItemDTO[];
+}
+
+export interface StockOverviewRowDTO {
+  assetId: number;
+  assetName: string;
+  branchId: number;
+  branchName: string;
+  categoryId: number | null;
+  categoryName: string | null;
+  totalQty: number;
+  availableQty: number;
+  outOnRentQty: number;
+  upcomingQty: number;
+  inRepairQty: number;
+  lowStockThreshold: number;
+  isLowStock: boolean;
+  waitlist: number;
+}
+
+export interface InventorySummaryDTO {
+  totalStockValueCents: number;
+  lowStockItems: number;
+  outOfStock: number;
+  damagedRepair: number;
+  inTransit: number;
+  pendingReturns: number;
+}
+
+export interface SerialNumberRowDTO {
+  assetId: number;
+  assetName: string;
+  branchId: number;
+  branchName: string;
+  serial: string;
+  status: "available" | "out";
+}
+
+// ---------------------------------------------------------------------------
+// Notifications module
+// ---------------------------------------------------------------------------
+
+export const NOTIFICATION_TYPES = [
+  "payment_reminder",
+  "refund_made",
+  "assets_received",
+  "assets_delivered",
+  "rent_starting",
+  "rent_payment_received",
+] as const;
+export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
+
+export const NOTIFICATION_CATEGORIES = ["rent", "payment"] as const;
+export type NotificationCategory = (typeof NOTIFICATION_CATEGORIES)[number];
+
+export interface NotificationDTO {
+  id: number;
+  type: NotificationType;
+  category: NotificationCategory;
+  title: string;
+  description: string;
+  relatedRentoutId: string | null;
+  relatedCustomerId: number | null;
+  relatedPaymentId: number | null;
+  triggeredById: number | null;
+  triggeredByName?: string | null;
+  read: boolean;
+  readAt: string | null;
+  createdAt: string;
+}
+
+// ---------------------------------------------------------------------------
+// Expenses module
+// ---------------------------------------------------------------------------
+
+export const EXPENSE_TYPES = ["global", "rentout"] as const;
+export type ExpenseType = (typeof EXPENSE_TYPES)[number];
+
+export interface ExpenseCategoryDTO {
+  id: number;
+  name: string;
+}
+
+export interface ExpenseBillDTO {
+  id: number;
+  url: string;
+  filename: string;
+  uploadedAt: string;
+}
+
+export interface ExpenseDTO {
+  id: number;
+  number: string;
+  title: string;
+  expenseDate: string;
+  expenseType: ExpenseType;
+  categoryId: number | null;
+  categoryName?: string | null;
+  userId: number | null;
+  userName?: string | null;
+  amountCents: number;
+  notes: string | null;
+  rentoutId: string | null;
+  bills: ExpenseBillDTO[];
+}

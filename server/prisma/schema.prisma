@@ -1,0 +1,605 @@
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// ---------------------------------------------------------------------------
+// Money convention: every monetary amount is an Int column counting paise
+// (1/100 INR), suffixed `Cents`. Percentages (GST %, percent-type discounts)
+// are Int columns counting basis points (1/100 of a percent — 1800 = 18.00%),
+// suffixed `BasisPoints`. SQLite has no Decimal support in Prisma, so integer
+// fixed-point arithmetic is used everywhere instead of floats. See
+// shared/src/money.ts for the canonical conversion/formula helpers.
+// ---------------------------------------------------------------------------
+
+model Branch {
+  id        Int               @id @default(autoincrement())
+  name      String
+  stocks    Stock[]
+  rentouts  Rentout[]
+  lineItems RentoutLineItem[]
+  customers Customer[]
+
+  adjustmentOrders AdjustmentOrder[]
+  transfersFrom    TransferOrder[]   @relation("TransferFromBranch")
+  transfersTo      TransferOrder[]   @relation("TransferToBranch")
+  purchaseOrders   PurchaseOrder[]
+  returnOrders     ReturnOrder[]
+}
+
+model Category {
+  id     Int     @id @default(autoincrement())
+  name   String
+  assets Asset[]
+}
+
+model Brand {
+  id     Int     @id @default(autoincrement())
+  name   String
+  assets Asset[]
+}
+
+model User {
+  id               Int       @id @default(autoincrement())
+  name             String
+  role             String    @default("Staff")
+  createdRentouts  Rentout[] @relation("CreatedBy")
+  assignedRentouts Rentout[] @relation("AssignedTo")
+  expenses         Expense[]
+  payments         Payment[] @relation("PaymentCreatedBy")
+
+  adjustmentOrders       AdjustmentOrder[]
+  transferFromOrders     TransferOrder[]   @relation("TransferFromResponsible")
+  transferToOrders       TransferOrder[]   @relation("TransferToResponsible")
+  purchaseOrders         PurchaseOrder[]   @relation("PurchaseResponsible")
+  triggeredNotifications Notification[]
+}
+
+model CustomerCategory {
+  id        Int        @id @default(autoincrement())
+  name      String
+  customers Customer[]
+}
+
+model Customer {
+  id               Int       @id @default(autoincrement())
+  customerType     String    @default("individual") // 'individual' | 'business'
+  name             String
+  mobile           String?
+  alternateMobile1 String?
+  alternateMobile2 String?
+  email            String?
+  dateOfBirth      DateTime?
+
+  customerCategoryId Int?
+  customerCategory   CustomerCategory? @relation(fields: [customerCategoryId], references: [id])
+  customerImageUrl   String?
+
+  gstNumber     String?
+  aadhaarNumber String?
+  isActive      Boolean @default(true)
+  verified      Boolean @default(false)
+  signatureUrl  String?
+
+  homeBranchId Int?
+  homeBranch   Branch? @relation(fields: [homeBranchId], references: [id])
+
+  rentouts      Rentout[]
+  addresses     CustomerAddress[]
+  documents     CustomerDocument[]
+  notifications Notification[]
+
+  createdAt DateTime @default(now())
+}
+
+model CustomerAddress {
+  id         Int      @id @default(autoincrement())
+  customerId Int
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  addressLine1 String
+  addressLine2 String?
+  landmark     String?
+  city         String?
+  state        String?
+  country      String?
+  zipCode      String?
+  addressType  String? // free-text label, e.g. "Home", "Office"
+
+  isBillingAddress  Boolean @default(false)
+  isShippingAddress Boolean @default(false)
+}
+
+model CustomerDocument {
+  id         Int      @id @default(autoincrement())
+  customerId Int
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  label      String?
+  url        String
+  uploadedAt DateTime @default(now())
+}
+
+model Asset {
+  id                    Int       @id @default(autoincrement())
+  name                  String
+  barcode               String?
+  purchasePriceCents    Int?
+  purchaseDate          DateTime?
+  unit                  String?
+  description           String?
+  brandId               Int?
+  brand                 Brand?    @relation(fields: [brandId], references: [id])
+  model                 String?
+  categoryId            Int?
+  category              Category? @relation(fields: [categoryId], references: [id])
+  hsnCode               String?
+  depositCents          Int?
+  gstPercentBasisPoints Int       @default(0)
+  discountType          String?
+  discountValue         Int?
+  noInventoryTracking   Boolean   @default(false)
+  enableSerialNumber    Boolean   @default(false)
+  lowStockThreshold     Int       @default(0)
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  images             AssetImage[]
+  calculationMethods CalculationMethod[]
+  packageItems       PackageItem[]
+  assetLinks         AssetLink[]
+  stocks             Stock[]
+  lineItems          RentoutLineItem[]
+
+  adjustmentOrderItems AdjustmentOrderItem[]
+  transferOrderItems   TransferOrderItem[]
+  purchaseOrderItems   PurchaseOrderItem[]
+  returnOrderItems     ReturnOrderItem[]
+}
+
+model AssetImage {
+  id        Int    @id @default(autoincrement())
+  assetId   Int
+  asset     Asset  @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  url       String
+  sortOrder Int    @default(0)
+}
+
+model CalculationMethod {
+  id                Int    @id @default(autoincrement())
+  assetId           Int
+  asset             Asset  @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  method            String
+  priceCents        Int
+  priceWithGstCents Int
+}
+
+model PackageItem {
+  id       Int    @id @default(autoincrement())
+  assetId  Int
+  asset    Asset  @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  name     String
+  quantity Int    @default(1)
+}
+
+model AssetLink {
+  id      Int    @id @default(autoincrement())
+  assetId Int
+  asset   Asset  @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  label   String
+  url     String
+}
+
+model Stock {
+  id               Int    @id @default(autoincrement())
+  assetId          Int
+  asset            Asset  @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  branchId         Int
+  branch           Branch @relation(fields: [branchId], references: [id])
+  quantity         Int    @default(0)
+  underMaintenance Int    @default(0)
+
+  @@unique([assetId, branchId])
+}
+
+/// Atomic per-series numbering for Rentout ids ("rentout" -> R100001..., "quotation" -> Q100001...),
+/// and for Inventory order ids ("adjustment" -> ADJ1001..., "transfer" -> TRF1001..., "purchase" -> PO1001..., "return" -> RET1001...).
+model Counter {
+  scope String @id
+  value Int    @default(100000)
+}
+
+// ---------------------------------------------------------------------------
+// Inventory module (PRD Inventory extract). AdjustmentOrder is the canonical,
+// append-only stock-movement ledger — Stock.quantity is expected to only ever
+// move via an approved AdjustmentOrder (created directly, or auto-generated
+// by Purchase/Transfer/Return order flows). See services/inventory for the
+// application logic that keeps this invariant.
+// ---------------------------------------------------------------------------
+
+model Supplier {
+  id          Int     @id @default(autoincrement())
+  name        String
+  contactInfo String?
+
+  purchaseOrders PurchaseOrder[]
+  returnOrders   ReturnOrder[]
+}
+
+model AdjustmentOrder {
+  id String @id // e.g. "ADJ1001"
+
+  adjustmentDate DateTime
+  branchId       Int
+  branch         Branch   @relation(fields: [branchId], references: [id])
+
+  source      String // 'asset_creation' | 'manual_correction' | 'purchase_order' | 'transfer_order' | 'return_order'
+  sourceRefId String? // id of the PurchaseOrder/TransferOrder/ReturnOrder that triggered this, if any
+
+  reason String?
+  notes  String?
+
+  createdById Int?
+  createdBy   User? @relation(fields: [createdById], references: [id])
+
+  status    String   @default("approved") // 'draft' | 'approved'
+  createdAt DateTime @default(now())
+
+  items AdjustmentOrderItem[]
+}
+
+model AdjustmentOrderItem {
+  id                Int             @id @default(autoincrement())
+  adjustmentOrderId String
+  adjustmentOrder   AdjustmentOrder @relation(fields: [adjustmentOrderId], references: [id], onDelete: Cascade)
+  assetId           Int
+  asset             Asset           @relation(fields: [assetId], references: [id])
+
+  quantity Int // signed: + increases stock, - decreases
+  serials  String? // JSON-encoded string[], only meaningful when asset.enableSerialNumber
+}
+
+model TransferOrder {
+  id String @id // e.g. "TRF1001"
+
+  orderDate    DateTime
+  deliveryDate DateTime?
+  receiveDate  DateTime?
+
+  fromBranchId            Int
+  fromBranch              Branch @relation("TransferFromBranch", fields: [fromBranchId], references: [id])
+  fromBranchResponsibleId Int?
+  fromBranchResponsible   User?  @relation("TransferFromResponsible", fields: [fromBranchResponsibleId], references: [id])
+
+  toBranchId            Int
+  toBranch              Branch @relation("TransferToBranch", fields: [toBranchId], references: [id])
+  toBranchResponsibleId Int?
+  toBranchResponsible   User?  @relation("TransferToResponsible", fields: [toBranchResponsibleId], references: [id])
+
+  notes     String?
+  status    String   @default("draft") // 'draft' | 'in_transit' | 'partially_delivered' | 'delivered' | 'received'
+  createdAt DateTime @default(now())
+
+  items TransferOrderItem[]
+}
+
+model TransferOrderItem {
+  id              Int           @id @default(autoincrement())
+  transferOrderId String
+  transferOrder   TransferOrder @relation(fields: [transferOrderId], references: [id], onDelete: Cascade)
+  assetId         Int
+  asset           Asset         @relation(fields: [assetId], references: [id])
+
+  transferQty  Int
+  deliveredQty Int @default(0)
+  receivedQty  Int @default(0) // tracked independently from deliveredQty — enables partial delivery/receipt
+}
+
+model PurchaseOrder {
+  id String @id // PO number, e.g. "PO1001"
+
+  supplierId       Int
+  supplier         Supplier  @relation(fields: [supplierId], references: [id])
+  orderDate        DateTime
+  expectedDelivery DateTime?
+  branchId         Int
+  branch           Branch    @relation(fields: [branchId], references: [id])
+  responsibleId    Int?
+  responsible      User?     @relation("PurchaseResponsible", fields: [responsibleId], references: [id])
+
+  gstPercentBasisPoints Int     @default(0)
+  shippingAmountCents   Int     @default(0)
+  notes                 String?
+  termsAndConditions    String?
+
+  subtotalCents   Int @default(0)
+  grandTotalCents Int @default(0)
+
+  paidAmountCents Int    @default(0)
+  paymentStatus   String @default("unpaid") // 'unpaid' | 'partial' | 'paid'
+  status          String @default("draft") // 'draft' | 'ordered' | 'partially_received' | 'received' | 'cancelled'
+
+  createdAt DateTime @default(now())
+
+  items        PurchaseOrderItem[]
+  payments     PurchaseOrderPayment[]
+  returnOrders ReturnOrder[]
+}
+
+model PurchaseOrderItem {
+  id              Int           @id @default(autoincrement())
+  purchaseOrderId String
+  purchaseOrder   PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  assetId         Int
+  asset           Asset         @relation(fields: [assetId], references: [id])
+
+  qty            Int
+  receivedQty    Int @default(0)
+  unitPriceCents Int
+  discountCents  Int @default(0)
+  totalCents     Int
+}
+
+/// Supplier-side payment against a Purchase Order — separate from the customer/rentout Payment
+/// ledger (§9 Open Question: kept as its own record type since it settles a different party).
+model PurchaseOrderPayment {
+  id              Int           @id @default(autoincrement())
+  purchaseOrderId String
+  purchaseOrder   PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+
+  amountCents     Int
+  paymentDate     DateTime
+  paymentMode     String
+  referenceNumber String?
+  notes           String?
+  createdAt       DateTime @default(now())
+}
+
+/// Return to a supplier — distinct from a customer/rentout return.
+model ReturnOrder {
+  id String @id // e.g. "RET1001"
+
+  returnDate      DateTime
+  supplierId      Int
+  supplier        Supplier       @relation(fields: [supplierId], references: [id])
+  branchId        Int
+  branch          Branch         @relation(fields: [branchId], references: [id])
+  purchaseOrderId String?
+  purchaseOrder   PurchaseOrder? @relation(fields: [purchaseOrderId], references: [id])
+
+  reason                String
+  gstPercentBasisPoints Int     @default(0)
+  shippingAmountCents   Int     @default(0)
+  notes                 String?
+
+  subtotalCents   Int @default(0)
+  grandTotalCents Int @default(0)
+
+  status    String   @default("draft") // 'draft' | 'submitted' | 'completed'
+  createdAt DateTime @default(now())
+
+  items ReturnOrderItem[]
+}
+
+model ReturnOrderItem {
+  id            Int         @id @default(autoincrement())
+  returnOrderId String
+  returnOrder   ReturnOrder @relation(fields: [returnOrderId], references: [id], onDelete: Cascade)
+  assetId       Int
+  asset         Asset       @relation(fields: [assetId], references: [id])
+
+  returnQty      Int
+  serialNumber   String?
+  unitPriceCents Int
+  totalCents     Int
+}
+
+/// Unified shape for Rentouts AND Quotations, discriminated by `type`.
+model Rentout {
+  id   String @id
+  type String // 'rentout' | 'quotation'
+
+  customerId Int
+  customer   Customer @relation(fields: [customerId], references: [id])
+
+  assignedToId Int?
+  assignedTo   User? @relation("AssignedTo", fields: [assignedToId], references: [id])
+  createdById  Int?
+  createdBy    User? @relation("CreatedBy", fields: [createdById], references: [id])
+
+  status String // Draft|Upcoming|Ongoing|Delivered|Partially delivered|Postponed|Completed|Cancelled|Pending Cancel|Overdue
+
+  rentoutMethod String // 'day_hour' | 'month'
+
+  transportDate DateTime? // rentout-only
+  transportType String? // rentout-only
+
+  bookingDate DateTime
+  rentFrom    DateTime
+  rentTo      DateTime
+
+  rentalDurationValue Int?
+  rentalDurationUnit  String? // 'day' | 'week' | 'month' | 'hour'
+
+  referralPerson String?
+  sourceCode     String?
+
+  branchId Int
+  branch   Branch @relation(fields: [branchId], references: [id])
+
+  billingAddress  String?
+  shippingAddress String?
+  rentalPurpose   String?
+  notes           String?
+  termsTemplate   String?
+  orderSource     String?
+
+  convertedFromId String?  @unique
+  convertedFrom   Rentout? @relation("Conversion", fields: [convertedFromId], references: [id])
+  convertedTo     Rentout? @relation("Conversion")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  lineItems     RentoutLineItem[]
+  pricing       RentoutPricing?
+  payments      Payment[]
+  expenses      Expense[]
+  documents     RentoutDocument[]
+  notifications Notification[]
+}
+
+model RentoutDocument {
+  id         Int      @id @default(autoincrement())
+  rentoutId  String
+  rentout    Rentout  @relation(fields: [rentoutId], references: [id], onDelete: Cascade)
+  url        String
+  filename   String
+  uploadedAt DateTime @default(now())
+}
+
+model RentoutLineItem {
+  id        Int     @id @default(autoincrement())
+  rentoutId String
+  rentout   Rentout @relation(fields: [rentoutId], references: [id], onDelete: Cascade)
+  assetId   Int
+  asset     Asset   @relation(fields: [assetId], references: [id])
+
+  unit          String?
+  transportDate DateTime?
+  rentFrom      DateTime
+  rentTo        DateTime
+
+  qty      Int     @default(1)
+  branchId Int
+  branch   Branch  @relation(fields: [branchId], references: [id])
+  serialNo String?
+
+  assetPriceCents   Int
+  totalPriceCents   Int
+  depositCents      Int     @default(0)
+  totalDepositCents Int     @default(0)
+  comment           String?
+}
+
+/// One row per Rentout/Quotation — the live GST/discount/shipping/labour pricing panel.
+model RentoutPricing {
+  id        Int     @id @default(autoincrement())
+  rentoutId String  @unique
+  rentout   Rentout @relation(fields: [rentoutId], references: [id], onDelete: Cascade)
+
+  rentAmountCents Int @default(0)
+
+  discountType  String? // 'percent' | 'amount'
+  discountValue Int     @default(0) // basis points if percent, cents if amount
+
+  shippingAmountCents Int @default(0)
+  labourChargesCents  Int @default(0)
+
+  gstEnabled            Boolean @default(true)
+  gstPercentBasisPoints Int     @default(1800)
+  cgstAmountCents       Int     @default(0)
+  sgstAmountCents       Int     @default(0)
+
+  roundOffEnabled Boolean @default(false)
+  roundOffMode    String? // 'nearest_ten' | 'nearest_one'
+
+  totalAmountCents  Int @default(0)
+  grandTotalCents   Int @default(0)
+  depositTotalCents Int @default(0)
+}
+
+model Payment {
+  id        Int     @id @default(autoincrement())
+  rentoutId String
+  rentout   Rentout @relation(fields: [rentoutId], references: [id])
+
+  amountCents     Int
+  paymentDate     DateTime
+  paidBy          String?
+  paymentPurpose  String // 'deposit' | 'payment' | 'deposit_refund' | 'refund'
+  paymentMode     String // 'cash' | 'upi' | 'bank_transfer' | 'cheque' | 'other'
+  referenceNumber String?
+  notes           String?
+  receiptFileUrl  String?
+
+  createdById Int?
+  createdBy   User?    @relation("PaymentCreatedBy", fields: [createdById], references: [id])
+  createdAt   DateTime @default(now())
+
+  notifications Notification[]
+}
+
+model ExpenseCategory {
+  id       Int       @id @default(autoincrement())
+  name     String
+  expenses Expense[]
+}
+
+model Expense {
+  id          Int      @id @default(autoincrement())
+  number      String   @unique // e.g. "EXP1001"
+  title       String   @default("")
+  expenseDate DateTime
+  expenseType String   @default("global") // 'global' | 'rentout'
+
+  categoryId Int?
+  category   ExpenseCategory? @relation(fields: [categoryId], references: [id])
+
+  userId      Int?
+  user        User?   @relation(fields: [userId], references: [id])
+  amountCents Int
+  notes       String?
+
+  rentoutId String?
+  rentout   Rentout? @relation(fields: [rentoutId], references: [id])
+
+  bills ExpenseBill[]
+}
+
+model ExpenseBill {
+  id         Int      @id @default(autoincrement())
+  expenseId  Int
+  expense    Expense  @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  url        String
+  filename   String
+  uploadedAt DateTime @default(now())
+}
+
+/// §3.1 Notification generation is event-driven — inserted at the moment a Payment/refund/
+/// delivery/receipt/rent-start event fires, never authored directly by a user (§3.1).
+model Notification {
+  id          Int    @id @default(autoincrement())
+  type        String // 'payment_reminder' | 'refund_made' | 'assets_received' | 'assets_delivered' | 'rent_starting' | 'rent_payment_received'
+  category    String // 'rent' | 'payment'
+  title       String
+  description String
+
+  relatedRentoutId  String?
+  relatedRentout    Rentout?  @relation(fields: [relatedRentoutId], references: [id])
+  relatedCustomerId Int?
+  relatedCustomer   Customer? @relation(fields: [relatedCustomerId], references: [id])
+  relatedPaymentId  Int?
+  relatedPayment    Payment?  @relation(fields: [relatedPaymentId], references: [id])
+
+  triggeredById Int?
+  triggeredBy   User? @relation(fields: [triggeredById], references: [id])
+
+  read      Boolean   @default(false)
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+}
+
+/// Minimal audit trail for refund/cancel actions (NFR §8). DB-only, no viewer UI yet.
+model AuditLog {
+  id         Int      @id @default(autoincrement())
+  action     String // 'refund' | 'cancel' | 'undo_refund'
+  rentoutId  String
+  userId     Int?
+  beforeJson String
+  afterJson  String
+  createdAt  DateTime @default(now())
+}

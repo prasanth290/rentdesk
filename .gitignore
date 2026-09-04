@@ -1,0 +1,12 @@
+node_modules/
+dist/
+build/
+*.log
+.env
+server/prisma/dev.db
+server/prisma/dev.db-journal
+server/uploads/*
+!server/uploads/.gitkeep
+.DS_Store
+.claude/settings.local.json
+.claude/scheduled_tasks.lock
