@@ -4,6 +4,8 @@ import clsx from "clsx";
 import { addDays, eachDayOfInterval, endOfMonth, endOfWeek, format, isSameMonth, startOfMonth, startOfWeek } from "date-fns";
 import { STATUS_COLORS, type BookingStatus, type CalendarBookingDTO, type RecordType } from "@aeoncare/shared";
 import { useCalendarBookings } from "../../hooks/useCalendarBookings.js";
+import { useTasks } from "../../hooks/useTasks.js";
+import type { TaskDTO } from "@aeoncare/shared";
 import { useBranch } from "../../state/branchStore.js";
 import { useCalendarStore } from "../../state/calendarStore.js";
 
@@ -98,6 +100,36 @@ function DayLanes({ orders, lanes, day, compact, cap }: { orders: OrderEvent[]; 
   );
 }
 
+/** Tasks due in the range, grouped by due day (only when the Tasks toggle is on). */
+function useTasksByDay(start: Date, end: Date) {
+  const { selectedBranchId } = useBranch();
+  const { showTasks } = useCalendarStore();
+  const { data = [] } = useTasks({ from: ymd(start), to: ymd(end), branchId: selectedBranchId }, showTasks);
+  return useMemo(() => {
+    const m = new Map<string, TaskDTO[]>();
+    if (!showTasks) return m;
+    for (const t of data) if (t.dueDate) m.set(t.dueDate, [...(m.get(t.dueDate) ?? []), t]);
+    return m;
+  }, [data, showTasks]);
+}
+
+function TaskChip({ t }: { t: TaskDTO }) {
+  const done = t.status === "done";
+  return (
+    <Link
+      to="/tasks"
+      title={`Task: ${t.title}${t.assignedToName ? ` · ${t.assignedToName}` : ""}${t.rentoutId ? ` · ${t.rentoutId}` : ""}`}
+      className={clsx(
+        "flex h-5 items-center gap-1 truncate rounded border px-1.5 text-[11px] font-semibold",
+        done ? "border-slate-200 text-slate-400 line-through" : t.overdue ? "border-coral/50 bg-coral/5 text-coral" : "border-[#2FB344]/50 bg-[#2FB344]/5 text-[#1F8A3A]",
+      )}
+    >
+      <span aria-hidden>{done ? "☑" : "☐"}</span>
+      <span className="truncate">{t.title}</span>
+    </Link>
+  );
+}
+
 const orderHref = (o: OrderEvent) => `/${o.recordType === "quotation" ? "quotations" : "rentouts"}/${o.id}`;
 
 function Chip({ o, day, compact }: { o: OrderEvent; day: string; compact?: boolean }) {
@@ -128,6 +160,7 @@ export function MonthGrid({ anchor, onPickDay }: { anchor: Date; onPickDay: (d: 
   const { start, end } = viewRange("month", anchor);
   const days = useMemo(() => eachDayOfInterval({ start, end }), [start.getTime(), end.getTime()]); // eslint-disable-line react-hooks/exhaustive-deps
   const { orders, isLoading } = useOrders(start, end);
+  const tasksByDay = useTasksByDay(start, end);
   const today = ymd(new Date());
   const weekLanes = useMemo(() => {
     const m = new Map<string, Map<string, number>>();
@@ -163,6 +196,14 @@ export function MonthGrid({ anchor, onPickDay }: { anchor: Date; onPickDay: (d: 
             </button>
             <div className="mt-0.5 flex flex-col gap-0.5">
               <DayLanes orders={orders} lanes={lanes} day={key} compact={weekStart} cap={MAX_PER_DAY} />
+              {(tasksByDay.get(key) ?? []).slice(0, 2).map((t) => (
+                <TaskChip key={`t${t.id}`} t={t} />
+              ))}
+              {(tasksByDay.get(key)?.length ?? 0) > 2 ? (
+                <button type="button" onClick={() => onPickDay(day)} className="px-1.5 text-left text-[11px] font-semibold text-[#1F8A3A] hover:underline">
+                  +{tasksByDay.get(key)!.length - 2} tasks
+                </button>
+              ) : null}
             </div>
           </div>
         );
@@ -176,6 +217,7 @@ export function WeekGrid({ anchor, onPickDay }: { anchor: Date; onPickDay: (d: D
   const { start, end } = viewRange("week", anchor);
   const days = useMemo(() => eachDayOfInterval({ start, end }), [start.getTime(), end.getTime()]); // eslint-disable-line react-hooks/exhaustive-deps
   const { orders } = useOrders(start, end);
+  const tasksByDay = useTasksByDay(start, end);
   const today = ymd(new Date());
   const lanes = useMemo(() => assignLanes(orders, ymd(start), ymd(end)), [orders, start.getTime(), end.getTime()]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -196,11 +238,15 @@ export function WeekGrid({ anchor, onPickDay }: { anchor: Date; onPickDay: (d: D
       })}
       {days.map((day) => {
         const key = ymd(day);
-        const any = orders.some((o) => o.from <= key && o.to >= key);
+        const dayTasks = tasksByDay.get(key) ?? [];
+        const any = orders.some((o) => o.from <= key && o.to >= key) || dayTasks.length > 0;
         return (
           <div key={key} className="min-h-[420px] border-b border-r border-line bg-surface p-1">
             <div className="flex flex-col gap-1">
               <DayLanes orders={orders} lanes={lanes} day={key} compact={day.getDay() === 0} />
+              {dayTasks.map((t) => (
+                <TaskChip key={`t${t.id}`} t={t} />
+              ))}
               {!any ? <p className="mt-4 text-center text-xs text-slate-400">Nothing booked</p> : null}
             </div>
           </div>
@@ -212,6 +258,8 @@ export function WeekGrid({ anchor, onPickDay }: { anchor: Date; onPickDay: (d: D
 
 export function DayList({ anchor }: { anchor: Date }) {
   const { orders, isLoading } = useOrders(anchor, anchor);
+  const tasks = useTasksByDay(anchor, anchor).get(ymd(anchor)) ?? [];
+  const { showTasks } = useCalendarStore();
   const key = ymd(anchor);
   const active = orders.filter((o) => o.from <= key && o.to >= key);
   const groups: { title: string; items: OrderEvent[] }[] = [
@@ -221,10 +269,23 @@ export function DayList({ anchor }: { anchor: Date }) {
   ];
 
   if (isLoading) return <p className="p-8 text-center text-sm text-muted">Loading…</p>;
-  if (!active.length) return <p className="p-12 text-center text-sm text-muted">Nothing booked on {format(anchor, "EEEE, d MMMM")}.</p>;
+  if (!active.length && !tasks.length) return <p className="p-12 text-center text-sm text-muted">Nothing booked on {format(anchor, "EEEE, d MMMM")}.</p>;
 
   return (
-    <div className="grid flex-1 gap-4 p-4 lg:grid-cols-3">
+    <div className={clsx("grid flex-1 gap-4 p-4", showTasks ? "lg:grid-cols-4" : "lg:grid-cols-3")}>
+      {showTasks ? (
+        <section>
+          <h3 className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-600">
+            Tasks due <span className="text-muted">({tasks.length})</span>
+          </h3>
+          <div className="flex flex-col gap-1.5">
+            {tasks.map((t) => (
+              <TaskChip key={t.id} t={t} />
+            ))}
+            {tasks.length === 0 ? <p className="text-xs text-slate-400">None</p> : null}
+          </div>
+        </section>
+      ) : null}
       {groups.map((g) => (
         <section key={g.title}>
           <h3 className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-600">

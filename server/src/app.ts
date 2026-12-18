@@ -23,6 +23,8 @@ import customerCategoriesRouter from "./routes/customerCategories.routes.js";
 import notificationsRouter from "./routes/notifications.routes.js";
 import expensesRouter from "./routes/expenses.routes.js";
 import expenseCategoriesRouter from "./routes/expenseCategories.routes.js";
+import tasksRouter from "./routes/tasks.routes.js";
+import lookupsRouter from "./routes/lookups.routes.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -54,5 +56,7 @@ app.use("/api/customer-categories", customerCategoriesRouter);
 app.use("/api/notifications", notificationsRouter);
 app.use("/api/expenses", expensesRouter);
 app.use("/api/expense-categories", expenseCategoriesRouter);
+app.use("/api/tasks", tasksRouter);
+app.use("/api/settings", lookupsRouter);
 
 app.use(errorHandler);

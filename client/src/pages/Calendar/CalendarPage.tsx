@@ -41,7 +41,7 @@ function NavButton({ label, onClick, children }: { label: string; onClick: () =>
 }
 
 function CalendarBody() {
-  const { view, setView, date, setDate, recordTypes, toggleRecordType } = useCalendarStore();
+  const { view, setView, date, setDate, recordTypes, toggleRecordType, showTasks, setShowTasks } = useCalendarStore();
   const anchor = parseYmd(date);
   const isGrid = view === "month" || view === "week" || view === "day";
   const gridView = isGrid ? view : "month";
@@ -95,6 +95,24 @@ function CalendarBody() {
                 </button>
               );
             })}
+            <button
+              type="button"
+              aria-pressed={showTasks}
+              onClick={() => setShowTasks(!showTasks)}
+              disabled={!isGrid}
+              title={isGrid ? undefined : "Tasks show in Month, Week and Day views"}
+              className={clsx(
+                "inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-semibold transition-colors disabled:opacity-40",
+                showTasks ? "border-[#1F8A3A] bg-[#1F8A3A] text-white" : "border-[#1F8A3A]/60 bg-surface text-[#1F8A3A] hover:bg-[#2FB344]/10",
+              )}
+            >
+              <span className={clsx("h-1.5 w-1.5 rounded-full", showTasks ? "bg-white" : "bg-[#2FB344]")} />
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                <rect x="4" y="4" width="16" height="16" rx="2" />
+                <path d="m8 12 3 3 5-6" />
+              </svg>
+              Tasks
+            </button>
           </div>
 
           {isGrid ? (

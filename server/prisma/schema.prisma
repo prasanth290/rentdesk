@@ -23,6 +23,7 @@ model Branch {
   rentouts  Rentout[]
   lineItems RentoutLineItem[]
   customers Customer[]
+  tasks     Task[]
 
   adjustmentOrders AdjustmentOrder[]
   transfersFrom    TransferOrder[]   @relation("TransferFromBranch")
@@ -57,6 +58,8 @@ model User {
   transferToOrders       TransferOrder[]   @relation("TransferToResponsible")
   purchaseOrders         PurchaseOrder[]   @relation("PurchaseResponsible")
   triggeredNotifications Notification[]
+  assignedTasks          Task[]            @relation("TaskAssignee")
+  createdTasks           Task[]            @relation("TaskCreator")
 }
 
 model CustomerCategory {
@@ -450,6 +453,7 @@ model Rentout {
   expenses      Expense[]
   documents     RentoutDocument[]
   notifications Notification[]
+  tasks         Task[]
 }
 
 model RentoutDocument {
@@ -602,4 +606,29 @@ model AuditLog {
   beforeJson String
   afterJson  String
   createdAt  DateTime @default(now())
+}
+
+model Task {
+  id          Int       @id @default(autoincrement())
+  title       String
+  description String?
+  status      String    @default("todo") // 'todo' | 'in_progress' | 'done'
+  priority    String    @default("medium") // 'low' | 'medium' | 'high'
+  dueDate     DateTime?
+
+  assignedToId Int?
+  assignedTo   User?    @relation("TaskAssignee", fields: [assignedToId], references: [id])
+  createdById  Int?
+  createdBy    User?    @relation("TaskCreator", fields: [createdById], references: [id])
+  rentoutId    String?
+  rentout      Rentout? @relation(fields: [rentoutId], references: [id], onDelete: SetNull)
+  branchId     Int?
+  branch       Branch?  @relation(fields: [branchId], references: [id])
+
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([dueDate])
+  @@index([status])
 }

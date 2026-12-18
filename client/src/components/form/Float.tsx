@@ -72,11 +72,15 @@ export function FloatSelect({
   id,
   children,
   value,
+  alwaysFloat,
   ...rest
-}: FieldProps & SelectHTMLAttributes<HTMLSelectElement>) {
+}: FieldProps & SelectHTMLAttributes<HTMLSelectElement> & {
+  /** keep the label raised even when empty, for selects whose empty option has text ("All branches") */
+  alwaysFloat?: boolean;
+}) {
   const auto = useId();
   const fieldId = id ?? auto;
-  const empty = value === "" || value === undefined || value === null;
+  const empty = !alwaysFloat && (value === "" || value === undefined || value === null);
   return (
     <div className={className}>
       <div className="relative">

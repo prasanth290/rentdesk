@@ -14,6 +14,8 @@ interface CalendarState {
   from: string | undefined;
   to: string | undefined;
   statuses: BookingStatus[];
+  showTasks: boolean;
+  setShowTasks: (on: boolean) => void;
   setView: (view: CalendarViewMode) => void;
   toggleRecordType: (recordType: RecordType) => void;
   setDate: (date: string) => void;
@@ -34,6 +36,7 @@ export function CalendarProvider({ children }: { children: React.ReactNode }) {
   const shown = params.getAll("show").filter((t): t is RecordType => t === "rentout" || t === "quotation");
   const recordTypes: RecordType[] = shown.length ? shown : ["rentout"];
   const date = params.get("date") ?? format(new Date(), "yyyy-MM-dd");
+  const showTasks = params.get("tasks") === "1";
   const from = params.get("from") ?? undefined;
   const to = params.get("to") ?? undefined;
   const statusParams = params.getAll("status");
@@ -70,6 +73,8 @@ export function CalendarProvider({ children }: { children: React.ReactNode }) {
       from,
       to,
       statuses,
+      showTasks,
+      setShowTasks: (on) => update({ tasks: on ? "1" : undefined }),
       setView: (v) => update({ view: v }),
       toggleRecordType: (rt) => {
         const set = new Set(recordTypes);
@@ -90,7 +95,7 @@ export function CalendarProvider({ children }: { children: React.ReactNode }) {
     }),
     // recordTypes/statuses are rebuilt each render from params; key on their contents.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [view, recordTypes.join(), date, from, to, statuses.join(), update],
+    [view, recordTypes.join(), date, from, to, statuses.join(), showTasks, update],
   );
 
   return <CalendarContext.Provider value={value}>{children}</CalendarContext.Provider>;

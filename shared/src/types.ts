@@ -675,3 +675,131 @@ export interface ExpenseSummaryDTO {
   byCategory: AmountSliceDTO[];
   byPerson: AmountSliceDTO[];
 }
+
+/* ---------------- Phase 4: tasks, reports, settings ---------------- */
+
+export const TASK_STATUSES = ["todo", "in_progress", "done"] as const;
+export type TaskStatus = (typeof TASK_STATUSES)[number];
+export const TASK_PRIORITIES = ["low", "medium", "high"] as const;
+export type TaskPriority = (typeof TASK_PRIORITIES)[number];
+
+export interface TaskDTO {
+  id: number;
+  title: string;
+  description: string | null;
+  status: TaskStatus;
+  priority: TaskPriority;
+  /** YYYY-MM-DD or null */
+  dueDate: string | null;
+  assignedToId: number | null;
+  assignedToName: string | null;
+  rentoutId: string | null;
+  rentoutType: RecordType | null;
+  customerName: string | null;
+  branchId: number | null;
+  completedAt: string | null;
+  createdAt: string;
+  /** due date has passed and the task isn't done */
+  overdue: boolean;
+}
+
+export const RENT_REPORT_GROUPS = ["order", "customer", "assignee", "asset", "status", "branch"] as const;
+export type RentReportGroup = (typeof RENT_REPORT_GROUPS)[number];
+
+/** One line of the rent report; for groupBy=order each row is a single order. All money in cents. */
+export interface RentReportRowDTO {
+  key: string;
+  label: string;
+  orders: number;
+  /** order-only details */
+  rentoutId?: string;
+  customerName?: string;
+  mobile?: string | null;
+  assignedTo?: string | null;
+  branchName?: string;
+  status?: BookingStatus;
+  rentFrom?: string;
+  rentTo?: string;
+  days: number;
+  grandTotalCents: number;
+  paidCents: number;
+  balanceCents: number;
+  depositCents: number;
+  discountCents: number;
+}
+
+export interface RentReportDTO {
+  groupBy: RentReportGroup;
+  rows: RentReportRowDTO[];
+  totals: Omit<RentReportRowDTO, "key" | "label">;
+}
+
+export type PnlBasis = "received" | "billed";
+
+export interface PnlLineDTO {
+  label: string;
+  amountCents: number;
+}
+
+export interface PnlTransactionDTO {
+  date: string;
+  kind: "income" | "refund" | "expense";
+  reference: string;
+  description: string;
+  amountCents: number;
+}
+
+export interface ProfitLossDTO {
+  from: string;
+  to: string;
+  basis: PnlBasis;
+  moneyInCents: number;
+  moneyOutCents: number;
+  profitCents: number;
+  previous: { from: string; to: string; moneyInCents: number; moneyOutCents: number; profitCents: number };
+  income: PnlLineDTO[];
+  costs: PnlLineDTO[];
+  transactions: PnlTransactionDTO[];
+  toCollectCents: number;
+  toCollectOrders: number;
+  depositsHeldCents: number;
+  months: { month: string; moneyInCents: number; moneyOutCents: number; profitCents: number }[];
+}
+
+export type AssetHealth = "Over-used" | "Healthy" | "Low use" | "Idle";
+
+export interface AssetPerformanceRowDTO {
+  assetId: number;
+  name: string;
+  categoryName: string | null;
+  units: number;
+  rentals: number;
+  bookedUnitDays: number;
+  /** 0..1 */
+  utilisation: number;
+  revenueCents: number;
+  revenuePerUnitCents: number;
+  status: AssetHealth;
+  lastRented: string | null;
+  /** utilisation per bucket across the period, 0..1 */
+  trend: number[];
+}
+
+export interface AssetPerformanceDTO {
+  from: string;
+  to: string;
+  days: number;
+  rows: AssetPerformanceRowDTO[];
+  totals: { units: number; revenueCents: number; utilisation: number };
+}
+
+export const LOOKUP_KINDS = ["branches", "categories", "brands", "customer-categories", "expense-categories", "users"] as const;
+export type LookupKind = (typeof LOOKUP_KINDS)[number];
+
+export interface LookupItemDTO {
+  id: number;
+  name: string;
+  role?: string;
+  /** how many records use this entry (blocks deletion when > 0) */
+  usage: number;
+}
