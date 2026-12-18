@@ -310,3 +310,31 @@ export function useUndoRefund(rentoutId: string) {
     },
   });
 }
+
+export type PaymentUpdate = Partial<Pick<PaymentInput, "amountCents" | "paymentDate" | "paidBy" | "paymentMode" | "referenceNumber" | "notes">>;
+
+/** Edit or delete a deposit/payment, then refresh everything that shows money. */
+function useInvalidateMoney() {
+  const queryClient = useQueryClient();
+  return () => {
+    for (const key of ["payments", "rentout", "rentouts", "dashboard-overview", "dashboard-rent-revenue", "credit-report"]) {
+      queryClient.invalidateQueries({ queryKey: [key] });
+    }
+  };
+}
+
+export function useUpdatePayment() {
+  const invalidate = useInvalidateMoney();
+  return useMutation({
+    mutationFn: ({ id, ...patch }: PaymentUpdate & { id: number }) => api.patch<PaymentDTO>(`/payments/${id}`, patch),
+    onSuccess: invalidate,
+  });
+}
+
+export function useDeletePayment() {
+  const invalidate = useInvalidateMoney();
+  return useMutation({
+    mutationFn: (id: number) => api.delete<void>(`/payments/${id}`),
+    onSuccess: invalidate,
+  });
+}

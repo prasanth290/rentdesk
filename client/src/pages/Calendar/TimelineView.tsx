@@ -10,7 +10,7 @@ const WINDOW_DAYS = 14;
 
 export function TimelineView() {
   const { selectedBranchId } = useBranch();
-  const { from, to, recordType, statuses, setRange } = useCalendarStore();
+  const { from, to, recordTypes, statuses, setRange } = useCalendarStore();
 
   const windowStart = useMemo(() => (from ? new Date(from) : addDays(todayInKolkata(), -3)), [from]);
   const windowEnd = useMemo(
@@ -22,7 +22,7 @@ export function TimelineView() {
 
   const { data: assets = [] } = useAssets({ branchId: selectedBranchId });
   const { data: bookings = [] } = useCalendarBookings({
-    recordType,
+    recordTypes,
     from: windowStart.toISOString(),
     to: windowEnd.toISOString(),
     status: statuses,

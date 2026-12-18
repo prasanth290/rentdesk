@@ -65,7 +65,7 @@ export function DetailsTab({ rentout }: { rentout: RentoutDTO }) {
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-4 pt-5">
       <RentoutDetailsForm draft={draft} patch={patch} showTransportFields={rentout.type === "rentout"} />
       <div className="flex items-center gap-3">
         <button

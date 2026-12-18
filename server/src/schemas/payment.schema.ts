@@ -22,3 +22,14 @@ export const paymentQuerySchema = z.object({
   mode: z.string().optional(),
   q: z.string().optional(),
 });
+
+export const paymentUpdateSchema = z
+  .object({
+    amountCents: z.number().int().positive(),
+    paymentDate: z.string(),
+    paidBy: z.string().nullable(),
+    paymentMode: z.enum(PAYMENT_MODES),
+    referenceNumber: z.string().nullable(),
+    notes: z.string().nullable(),
+  })
+  .partial();

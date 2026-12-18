@@ -48,6 +48,7 @@ export function useUpdateAsset() {
     mutationFn: ({ id, payload }: { id: number; payload: unknown }) => api.put<AssetDTO>(`/assets/${id}`, payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["assets"] });
+      queryClient.invalidateQueries({ queryKey: ["asset"] });
     },
   });
 }
@@ -59,5 +60,23 @@ export function useDeleteAsset() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["assets"] });
     },
+  });
+}
+
+export function useAsset(id: number | undefined) {
+  return useQuery({
+    queryKey: ["asset", id],
+    queryFn: () => api.get<AssetDTO>(`/assets/${id}`),
+    enabled: id != null && !Number.isNaN(id),
+    retry: (count, err) => !/not found/i.test((err as Error).message) && count < 2,
+  });
+}
+
+/** Create a brand or category by name (returns the existing one if the name is taken). */
+export function useCreateLookup(kind: "brands" | "categories") {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (name: string) => api.post<{ id: number; name: string }>(`/${kind}`, { name }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: [kind] }),
   });
 }

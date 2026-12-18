@@ -1,10 +1,17 @@
+import { useEffect } from "react";
 import { DURATION_UNITS } from "@aeoncare/shared";
 import { useBranches, useUsers } from "../../hooks/useAssets.js";
+import { FloatInput, FloatSelect, FloatTextarea } from "../../components/form/Float.js";
 import { CustomerPicker } from "./CustomerPicker.js";
 import type { DetailsDraft } from "../Rentouts/wizard/types.js";
 
-const inputClass =
-  "rounded-lg border border-black/10 bg-surface px-3 py-2 text-sm text-ink shadow-sm focus-visible:ring-2 focus-visible:ring-primary";
+const DAYS_PER_UNIT = { hour: 0, day: 1, week: 7, month: 30 } as const;
+
+/** Whole days between two YYYY-MM-DD dates (at least 1). */
+export function daysBetween(from: string, to: string): number {
+  if (!from || !to) return 0;
+  return Math.max(1, Math.round((new Date(to).getTime() - new Date(from).getTime()) / 86_400_000));
+}
 
 export function RentoutDetailsForm({
   draft,
@@ -18,30 +25,45 @@ export function RentoutDetailsForm({
   const { data: branches = [] } = useBranches();
   const { data: users = [] } = useUsers();
 
-  function onDurationChange(value: string) {
-    patch({ rentalDurationValue: value });
+  const unit = draft.rentalDurationUnit || "day";
+
+  // With "All branches" selected globally, start new orders on the first branch.
+  useEffect(() => {
+    if (draft.branchId === "" && branches.length) patch({ branchId: branches[0].id });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [branches.length]);
+
+  function rentToFor(from: string, value: string, u: keyof typeof DAYS_PER_UNIT) {
     const n = Number(value);
-    if (!n || !draft.rentFrom || !draft.rentalDurationUnit) return;
-    const from = new Date(draft.rentFrom);
-    const multiplier = { hour: 0, day: 1, week: 7, month: 30 }[draft.rentalDurationUnit];
+    if (!n || !from || !DAYS_PER_UNIT[u]) return undefined;
     const to = new Date(from);
-    to.setUTCDate(to.getUTCDate() + n * multiplier);
-    patch({ rentTo: to.toISOString().slice(0, 10) });
+    to.setUTCDate(to.getUTCDate() + n * DAYS_PER_UNIT[u]);
+    return to.toISOString().slice(0, 10);
+  }
+
+  function onDurationChange(value: string) {
+    const rentTo = rentToFor(draft.rentFrom, value, unit);
+    patch({ rentalDurationValue: value, rentalDurationUnit: unit, ...(rentTo ? { rentTo } : {}) });
+  }
+
+  function onUnitChange(u: DetailsDraft["rentalDurationUnit"]) {
+    const rentTo = u ? rentToFor(draft.rentFrom, draft.rentalDurationValue, u) : undefined;
+    patch({ rentalDurationUnit: u, ...(rentTo ? { rentTo } : {}) });
+  }
+
+  function onRentFromChange(value: string) {
+    // Keep the duration fixed and move the end date with the start.
+    const rentTo = rentToFor(value, draft.rentalDurationValue, unit);
+    patch({ rentFrom: value, ...(rentTo ? { rentTo } : {}) });
   }
 
   function onRentToChange(value: string) {
-    patch({ rentTo: value });
-    if (!draft.rentFrom) return;
-    const days = Math.max(
-      1,
-      Math.round((new Date(value).getTime() - new Date(draft.rentFrom).getTime()) / 86400000),
-    );
-    patch({ rentalDurationValue: String(days), rentalDurationUnit: "day" });
+    patch({ rentTo: value, rentalDurationValue: String(daysBetween(draft.rentFrom, value)), rentalDurationUnit: "day" });
   }
 
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-      <div className="sm:col-span-2">
+    <div className="grid grid-cols-1 gap-x-3 gap-y-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+      <div className="xl:col-span-1">
         <CustomerPicker
           customerId={draft.customerId}
           customerName={draft.customerName}
@@ -56,151 +78,94 @@ export function RentoutDetailsForm({
         />
       </div>
 
-      <label className="flex flex-col gap-1.5">
-        <span className="text-sm font-medium text-ink">Branch *</span>
-        <select
-          className={inputClass}
-          value={draft.branchId}
-          onChange={(e) => patch({ branchId: e.target.value ? Number(e.target.value) : "" })}
-        >
-          <option value="">Select branch</option>
-          {branches.map((b) => (
-            <option key={b.id} value={b.id}>
-              {b.name}
+      {showTransportFields ? (
+        <>
+          <FloatInput label="Transport date" type="date" value={draft.transportDate} onChange={(e) => patch({ transportDate: e.target.value })} />
+          <FloatSelect label="Transport type" value={draft.transportType} onChange={(e) => patch({ transportType: e.target.value })}>
+            <option value="" />
+            <option value="Delivery">Delivery</option>
+            <option value="Customer Pickup">Customer pick up</option>
+          </FloatSelect>
+        </>
+      ) : null}
+
+      <FloatInput label="Booking date" type="date" value={draft.bookingDate} onChange={(e) => patch({ bookingDate: e.target.value })} />
+
+      <FloatSelect label="Assigned to" value={draft.assignedToId} onChange={(e) => patch({ assignedToId: e.target.value ? Number(e.target.value) : "" })}>
+        <option value="" />
+        {users.map((u) => (
+          <option key={u.id} value={u.id}>
+            {u.name}
+          </option>
+        ))}
+      </FloatSelect>
+
+      <fieldset className="rounded-lg border border-slate-300 px-3 py-2 xl:row-span-2">
+        <legend className="px-1 text-sm font-semibold text-slate-600">{showTransportFields ? "Rentout methods" : "Quotation method"}</legend>
+        <div className="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-sm text-ink">
+          {(
+            [
+              ["day_hour", "Day / Hour"],
+              ["month", "Month"],
+            ] as const
+          ).map(([value, label]) => (
+            <label key={value} className="flex cursor-pointer items-center gap-1.5">
+              <input
+                type="radio"
+                name="rentoutMethod"
+                className="h-4 w-4 accent-primary"
+                checked={draft.rentoutMethod === value}
+                onChange={() => patch({ rentoutMethod: value })}
+              />
+              {label}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
+      <FloatInput label="Rent from" required type="date" value={draft.rentFrom} onChange={(e) => onRentFromChange(e.target.value)} />
+      <FloatInput label="Rent to" required type="date" value={draft.rentTo} min={draft.rentFrom || undefined} onChange={(e) => onRentToChange(e.target.value)} />
+      <FloatInput label="Referral person" value={draft.referralPerson} onChange={(e) => patch({ referralPerson: e.target.value })} />
+      <FloatInput label="Source code" value={draft.sourceCode} onChange={(e) => patch({ sourceCode: e.target.value })} />
+
+      <FloatSelect label="Default branch" required value={draft.branchId} onChange={(e) => patch({ branchId: e.target.value ? Number(e.target.value) : "" })}>
+        <option value="" />
+        {branches.map((b) => (
+          <option key={b.id} value={b.id}>
+            {b.name}
+          </option>
+        ))}
+      </FloatSelect>
+
+      <FloatInput label="Billing address" value={draft.billingAddress} onChange={(e) => patch({ billingAddress: e.target.value })} />
+      <FloatInput label="Shipping address" value={draft.shippingAddress} onChange={(e) => patch({ shippingAddress: e.target.value })} />
+      <FloatInput label="Rental purpose" value={draft.rentalPurpose} onChange={(e) => patch({ rentalPurpose: e.target.value })} />
+      <FloatInput label="Terms & Conditions" value={draft.termsTemplate} onChange={(e) => patch({ termsTemplate: e.target.value })} />
+
+      <div className="flex gap-1.5">
+        <FloatInput
+          label="Duration"
+          type="number"
+          min={1}
+          className="min-w-0 flex-1"
+          value={draft.rentalDurationValue}
+          onChange={(e) => onDurationChange(e.target.value)}
+          hint={
+            <span className="text-amber">
+              ⚠ Changing this updates <b>Rent to</b>
+            </span>
+          }
+        />
+        <FloatSelect label="Unit" className="w-[92px]" value={unit} onChange={(e) => onUnitChange(e.target.value as DetailsDraft["rentalDurationUnit"])}>
+          {DURATION_UNITS.map((u) => (
+            <option key={u} value={u}>
+              {u[0].toUpperCase() + u.slice(1)}
             </option>
           ))}
-        </select>
-      </label>
-
-      <label className="flex flex-col gap-1.5">
-        <span className="text-sm font-medium text-ink">Assigned to</span>
-        <select
-          className={inputClass}
-          value={draft.assignedToId}
-          onChange={(e) => patch({ assignedToId: e.target.value ? Number(e.target.value) : "" })}
-        >
-          <option value="">Unassigned</option>
-          {users.map((u) => (
-            <option key={u.id} value={u.id}>
-              {u.name}
-            </option>
-          ))}
-        </select>
-      </label>
-
-      <label className="flex flex-col gap-1.5">
-        <span className="text-sm font-medium text-ink">Booking date</span>
-        <input type="date" className={inputClass} value={draft.bookingDate} onChange={(e) => patch({ bookingDate: e.target.value })} />
-      </label>
-
-      <label className="flex flex-col gap-1.5">
-        <span className="text-sm font-medium text-ink">Rentout method</span>
-        <select
-          className={inputClass}
-          value={draft.rentoutMethod}
-          onChange={(e) => patch({ rentoutMethod: e.target.value as DetailsDraft["rentoutMethod"] })}
-        >
-          <option value="day_hour">Day / Hour</option>
-          <option value="month">Month</option>
-        </select>
-      </label>
-
-      <label className="flex flex-col gap-1.5">
-        <span className="text-sm font-medium text-ink">Rent from *</span>
-        <input type="date" className={inputClass} value={draft.rentFrom} onChange={(e) => patch({ rentFrom: e.target.value })} />
-      </label>
-
-      <label className="flex flex-col gap-1.5">
-        <span className="text-sm font-medium text-ink">Rent to *</span>
-        <input type="date" className={inputClass} value={draft.rentTo} onChange={(e) => onRentToChange(e.target.value)} />
-      </label>
-
-      <div className="flex min-w-0 gap-2">
-        <label className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <span className="text-sm font-medium text-ink">Duration</span>
-          <input type="number" className={inputClass} value={draft.rentalDurationValue} onChange={(e) => onDurationChange(e.target.value)} />
-        </label>
-        <label className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <span className="text-sm font-medium text-ink">Unit</span>
-          <select
-            className={inputClass}
-            value={draft.rentalDurationUnit}
-            onChange={(e) => patch({ rentalDurationUnit: e.target.value as DetailsDraft["rentalDurationUnit"] })}
-          >
-            <option value="">—</option>
-            {DURATION_UNITS.map((u) => (
-              <option key={u} value={u}>
-                {u}
-              </option>
-            ))}
-          </select>
-        </label>
+        </FloatSelect>
       </div>
 
-      {showTransportFields && (
-        <>
-          <label className="flex flex-col gap-1.5">
-            <span className="text-sm font-medium text-ink">Transport date</span>
-            <input
-              type="date"
-              className={inputClass}
-              value={draft.transportDate}
-              onChange={(e) => patch({ transportDate: e.target.value })}
-            />
-          </label>
-          <label className="flex flex-col gap-1.5">
-            <span className="text-sm font-medium text-ink">Transport type</span>
-            <select className={inputClass} value={draft.transportType} onChange={(e) => patch({ transportType: e.target.value })}>
-              <option value="">—</option>
-              <option value="Delivery">Delivery</option>
-              <option value="Customer Pickup">Customer Pickup</option>
-            </select>
-          </label>
-        </>
-      )}
-
-      <label className="flex flex-col gap-1.5">
-        <span className="text-sm font-medium text-ink">Referral person</span>
-        <input type="text" className={inputClass} value={draft.referralPerson} onChange={(e) => patch({ referralPerson: e.target.value })} />
-      </label>
-
-      <label className="flex flex-col gap-1.5">
-        <span className="text-sm font-medium text-ink">Source code</span>
-        <input type="text" className={inputClass} value={draft.sourceCode} onChange={(e) => patch({ sourceCode: e.target.value })} />
-      </label>
-
-      <label className="flex flex-col gap-1.5 sm:col-span-2">
-        <span className="text-sm font-medium text-ink">Billing address</span>
-        <textarea
-          className={`${inputClass} min-h-[60px]`}
-          value={draft.billingAddress}
-          onChange={(e) => patch({ billingAddress: e.target.value })}
-        />
-      </label>
-
-      <label className="flex flex-col gap-1.5 sm:col-span-2">
-        <span className="text-sm font-medium text-ink">Shipping address</span>
-        <textarea
-          className={`${inputClass} min-h-[60px]`}
-          value={draft.shippingAddress}
-          onChange={(e) => patch({ shippingAddress: e.target.value })}
-        />
-      </label>
-
-      <label className="flex flex-col gap-1.5 sm:col-span-2">
-        <span className="text-sm font-medium text-ink">Rental purpose</span>
-        <input
-          type="text"
-          className={inputClass}
-          value={draft.rentalPurpose}
-          onChange={(e) => patch({ rentalPurpose: e.target.value })}
-        />
-      </label>
-
-      <label className="flex flex-col gap-1.5 sm:col-span-2">
-        <span className="text-sm font-medium text-ink">Notes</span>
-        <textarea className={`${inputClass} min-h-[60px]`} value={draft.notes} onChange={(e) => patch({ notes: e.target.value })} />
-      </label>
+      <FloatTextarea label="Notes" className="sm:col-span-2 xl:col-span-2" value={draft.notes} onChange={(e) => patch({ notes: e.target.value })} />
     </div>
   );
 }

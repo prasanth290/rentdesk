@@ -1,16 +1,22 @@
 import React, { createContext, useCallback, useContext, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
-import { BOOKING_STATUSES } from "@aeoncare/shared";
+import { format } from "date-fns";
+import { BOOKING_STATUSES, CALENDAR_VIEWS } from "@aeoncare/shared";
 import type { BookingStatus, CalendarViewMode, RecordType } from "@aeoncare/shared";
 
 interface CalendarState {
   view: CalendarViewMode;
-  recordType: RecordType;
+  /** Which kinds of order are shown (at least one). */
+  recordTypes: RecordType[];
+  /** Anchor day for month/week/day views, YYYY-MM-DD. */
+  date: string;
+  /** Explicit window for the asset timeline. */
   from: string | undefined;
   to: string | undefined;
   statuses: BookingStatus[];
   setView: (view: CalendarViewMode) => void;
-  setRecordType: (recordType: RecordType) => void;
+  toggleRecordType: (recordType: RecordType) => void;
+  setDate: (date: string) => void;
   setRange: (from: string | undefined, to: string | undefined) => void;
   toggleStatus: (status: BookingStatus) => void;
   setAllStatuses: (on: boolean) => void;
@@ -23,8 +29,11 @@ const CalendarContext = createContext<CalendarState | undefined>(undefined);
 export function CalendarProvider({ children }: { children: React.ReactNode }) {
   const [params, setParams] = useSearchParams();
 
-  const view = (params.get("view") as CalendarViewMode) || "timeline";
-  const recordType = (params.get("recordType") as RecordType) || "rentout";
+  const rawView = params.get("view") as CalendarViewMode | null;
+  const view: CalendarViewMode = rawView && (CALENDAR_VIEWS as readonly string[]).includes(rawView) ? rawView : "month";
+  const shown = params.getAll("show").filter((t): t is RecordType => t === "rentout" || t === "quotation");
+  const recordTypes: RecordType[] = shown.length ? shown : ["rentout"];
+  const date = params.get("date") ?? format(new Date(), "yyyy-MM-dd");
   const from = params.get("from") ?? undefined;
   const to = params.get("to") ?? undefined;
   const statusParams = params.getAll("status");
@@ -42,11 +51,8 @@ export function CalendarProvider({ children }: { children: React.ReactNode }) {
           for (const [key, value] of Object.entries(patch)) {
             next.delete(key);
             if (value === undefined) continue;
-            if (Array.isArray(value)) {
-              for (const v of value) next.append(key, v);
-            } else {
-              next.set(key, value);
-            }
+            if (Array.isArray(value)) for (const v of value) next.append(key, v);
+            else next.set(key, value);
           }
           return next;
         },
@@ -59,12 +65,20 @@ export function CalendarProvider({ children }: { children: React.ReactNode }) {
   const value: CalendarState = useMemo(
     () => ({
       view,
-      recordType,
+      recordTypes,
+      date,
       from,
       to,
       statuses,
       setView: (v) => update({ view: v }),
-      setRecordType: (rt) => update({ recordType: rt }),
+      toggleRecordType: (rt) => {
+        const set = new Set(recordTypes);
+        if (set.has(rt)) set.delete(rt);
+        else set.add(rt);
+        // Never show nothing: turning the last one off is ignored.
+        if (set.size) update({ show: Array.from(set) });
+      },
+      setDate: (d) => update({ date: d }),
       setRange: (f, t) => update({ from: f, to: t }),
       toggleStatus: (status) => {
         const active = new Set(statuses);
@@ -74,7 +88,9 @@ export function CalendarProvider({ children }: { children: React.ReactNode }) {
       },
       setAllStatuses: (on) => update({ status: on ? undefined : [NONE_SENTINEL] }),
     }),
-    [view, recordType, from, to, statuses, update],
+    // recordTypes/statuses are rebuilt each render from params; key on their contents.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [view, recordTypes.join(), date, from, to, statuses.join(), update],
   );
 
   return <CalendarContext.Provider value={value}>{children}</CalendarContext.Provider>;

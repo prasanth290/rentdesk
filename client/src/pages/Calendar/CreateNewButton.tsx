@@ -1,47 +1,23 @@
-import { useState } from "react";
-import { RentoutWizard } from "../Rentouts/wizard/RentoutWizard.js";
-import { QuotationWizard } from "../Quotations/wizard/QuotationWizard.js";
+import { useNavigate } from "react-router-dom";
+import { Dropdown, MenuItem } from "../../components/Dropdown.js";
 
 export function CreateNewButton() {
-  const [open, setOpen] = useState(false);
-  const [wizard, setWizard] = useState<"rentout" | "quotation" | null>(null);
-
+  const navigate = useNavigate();
   return (
-    <div className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        className="w-full rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-white hover:bg-primary/90"
-      >
-        + Create New
-      </button>
-      {open && (
-        <div className="absolute left-0 top-full z-20 mt-1 w-full rounded-lg border border-black/10 bg-surface shadow-lg">
-          <button
-            type="button"
-            className="block w-full px-3 py-2 text-left text-sm text-ink hover:bg-background"
-            onClick={() => {
-              setWizard("rentout");
-              setOpen(false);
-            }}
-          >
-            New Rentout
-          </button>
-          <button
-            type="button"
-            className="block w-full px-3 py-2 text-left text-sm text-ink hover:bg-background"
-            onClick={() => {
-              setWizard("quotation");
-              setOpen(false);
-            }}
-          >
-            New Quotation
-          </button>
-        </div>
+    <Dropdown
+      className="w-full"
+      panelClassName="w-full"
+      trigger={() => (
+        <span className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-primary-dark">
+          + Create new
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6">
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        </span>
       )}
-
-      {wizard === "rentout" && <RentoutWizard type="rentout" onClose={() => setWizard(null)} />}
-      {wizard === "quotation" && <QuotationWizard onClose={() => setWizard(null)} />}
-    </div>
+    >
+      <MenuItem onClick={() => navigate("/rentouts/new")}>New rentout</MenuItem>
+      <MenuItem onClick={() => navigate("/quotations/new")}>New quotation</MenuItem>
+    </Dropdown>
   );
 }

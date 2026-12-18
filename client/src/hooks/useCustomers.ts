@@ -19,7 +19,8 @@ export function useCustomer(id: number | undefined) {
   return useQuery({
     queryKey: ["customer", id],
     queryFn: () => api.get<CustomerDTO>(`/customers/${id}`),
-    enabled: id !== undefined,
+    enabled: id !== undefined && !Number.isNaN(id),
+    retry: (count, err) => !/not found/i.test((err as Error).message) && count < 2,
   });
 }
 

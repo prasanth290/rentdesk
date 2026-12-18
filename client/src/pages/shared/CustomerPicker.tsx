@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useCreateCustomer, useCustomers } from "../../hooks/useCustomers.js";
+import { FloatInput } from "../../components/form/Float.js";
 
 const inputClass =
   "rounded-lg border border-black/10 bg-surface px-3 py-2 text-sm text-ink shadow-sm focus-visible:ring-2 focus-visible:ring-primary";
@@ -30,13 +31,12 @@ export function CustomerPicker({
   }
 
   return (
-    <div className="relative flex flex-col gap-1.5">
-      <span className="text-sm font-medium text-ink">Customer *</span>
-      <input
-        type="text"
-        className={inputClass}
+    <div className="relative flex flex-col gap-1">
+      <FloatInput
+        label="Select customer"
+        required
         value={query}
-        placeholder="Search by name or mobile..."
+        autoComplete="off"
         onChange={(e) => {
           setQuery(e.target.value);
           setOpen(true);
@@ -44,7 +44,7 @@ export function CustomerPicker({
         onFocus={() => setOpen(true)}
       />
       {customerId !== "" && query === customerName && (
-        <span className="text-xs text-sage">Selected: {customerName}</span>
+        <span className="text-xs text-sage">✓ {customerName}</span>
       )}
       {open && query.length >= 2 && (
         <div className="absolute top-full z-10 mt-1 w-full rounded-lg border border-black/10 bg-surface shadow-lg">

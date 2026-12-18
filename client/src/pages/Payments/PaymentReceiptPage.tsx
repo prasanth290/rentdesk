@@ -1,0 +1,99 @@
+import { useEffect } from "react";
+import { useParams } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import { formatCentsINR, formatDDMMYYYY, type PaymentDTO } from "@aeoncare/shared";
+import { api } from "../../lib/api.js";
+import { useRentout } from "../../hooks/useRentouts.js";
+import { MODE_LABEL, PURPOSE_LABEL } from "./PaymentsPage.js";
+
+/** Printable receipt for one payment, opened in its own tab without the app chrome. */
+export function PaymentReceiptPage() {
+  const { paymentId } = useParams();
+  const { data: payment, error } = useQuery({
+    queryKey: ["payment", paymentId],
+    queryFn: () => api.get<PaymentDTO>(`/payments/${paymentId}`),
+    enabled: !!paymentId,
+  });
+  const { data: rentout } = useRentout(payment?.rentoutId);
+
+  useEffect(() => {
+    if (payment) document.title = `Receipt ${payment.rentoutId}-${payment.id}`;
+  }, [payment]);
+
+  if (error) return <p className="p-10 text-center text-sm text-coral">This payment could not be found.</p>;
+  if (!payment || !rentout) return <p className="p-10 text-center text-sm text-muted">Loading receipt…</p>;
+
+  const refund = payment.paymentPurpose === "refund" || payment.paymentPurpose === "deposit_refund";
+  const rows: [string, string][] = [
+    ["Order number", payment.rentoutId],
+    ["Customer", rentout.customerName + (rentout.customerMobile ? ` · ${rentout.customerMobile}` : "")],
+    ["Rental period", `${formatDDMMYYYY(rentout.rentFrom)} – ${formatDDMMYYYY(rentout.rentTo)}`],
+    ["Payment purpose", PURPOSE_LABEL[payment.paymentPurpose]],
+    ["Payment date", formatDDMMYYYY(payment.paymentDate)],
+    ["Payment mode", MODE_LABEL[payment.paymentMode] ?? payment.paymentMode],
+    ...(payment.paidBy ? ([["Paid by", payment.paidBy]] as [string, string][]) : []),
+    ...(payment.referenceNumber ? ([["Reference number", payment.referenceNumber]] as [string, string][]) : []),
+    ...(payment.notes ? ([["Notes", payment.notes]] as [string, string][]) : []),
+  ];
+
+  return (
+    <div className="min-h-screen bg-background py-8 print:bg-white print:py-0">
+      <div className="mx-auto mb-4 flex max-w-2xl justify-end gap-2 print:hidden">
+        <button type="button" onClick={() => window.print()} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-dark">
+          Print / Save as PDF
+        </button>
+      </div>
+      <article className="mx-auto max-w-2xl rounded-xl border border-line bg-surface p-10 print:rounded-none print:border-0 print:p-0">
+        <header className="flex items-start justify-between border-b-2 border-primary pb-5">
+          <div className="flex items-center gap-3">
+            <span className="flex h-11 w-11 items-center justify-center rounded-lg bg-primary text-base font-bold text-white">AC</span>
+            <div>
+              <p className="text-lg font-bold text-ink">AeonCare</p>
+              <p className="text-xs text-muted">{rentout.branchName ?? ""}</p>
+            </div>
+          </div>
+          <div className="text-right">
+            <p className="text-xl font-bold uppercase tracking-wide text-primary">{refund ? "Refund voucher" : "Payment receipt"}</p>
+            <p className="num mt-1 text-xs text-muted">
+              No. {payment.rentoutId}-{String(payment.id).padStart(4, "0")}
+            </p>
+          </div>
+        </header>
+
+        <div className="my-6 rounded-lg bg-primary-soft px-5 py-4 text-center">
+          <p className="text-xs font-semibold uppercase tracking-wide text-primary">{refund ? "Amount refunded" : "Amount received"}</p>
+          <p className="num mt-1 text-3xl font-bold text-ink">{formatCentsINR(payment.amountCents)}</p>
+        </div>
+
+        <dl className="divide-y divide-line text-sm">
+          {rows.map(([k, v]) => (
+            <div key={k} className="flex justify-between gap-6 py-2.5">
+              <dt className="text-muted">{k}</dt>
+              <dd className="text-right font-medium text-ink">{v}</dd>
+            </div>
+          ))}
+        </dl>
+
+        <div className="mt-6 grid grid-cols-3 gap-3 rounded-lg border border-line p-4 text-center text-sm">
+          <div>
+            <p className="text-xs text-muted">Grand total</p>
+            <p className="num font-bold text-ink">{formatCentsINR(rentout.pricing?.grandTotalCents ?? 0)}</p>
+          </div>
+          <div>
+            <p className="text-xs text-muted">Paid to date</p>
+            <p className="num font-bold text-ink">{formatCentsINR(rentout.paid)}</p>
+          </div>
+          <div>
+            <p className="text-xs text-muted">Balance</p>
+            <p className="num font-bold text-ink">{formatCentsINR(rentout.rentBalanceOrRefund)}</p>
+          </div>
+        </div>
+
+        <footer className="mt-14 flex items-end justify-between text-xs text-muted">
+          <p>Generated {formatDDMMYYYY(new Date())}{payment.createdByName ? ` · recorded by ${payment.createdByName}` : ""}</p>
+          <p className="border-t border-slate-400 px-8 pt-1">Authorised signature</p>
+        </footer>
+      </article>
+    </div>
+  );
+}

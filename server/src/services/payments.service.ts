@@ -4,7 +4,7 @@ import { notifyRentPaymentReceived, notifyRefundMade } from "./notifications.ser
 import type { PaymentDTO, PaymentMode, PaymentPurpose } from "@aeoncare/shared";
 import type { Prisma } from "@prisma/client";
 
-const paymentWithCreatedBy = { include: { createdBy: true } } satisfies Prisma.PaymentDefaultArgs;
+const paymentWithCreatedBy = { include: { createdBy: true, rentout: { select: { status: true } } } } satisfies Prisma.PaymentDefaultArgs;
 type PaymentWithCreatedBy = Prisma.PaymentGetPayload<typeof paymentWithCreatedBy>;
 
 function toPaymentDTO(p: PaymentWithCreatedBy): PaymentDTO {
@@ -22,6 +22,7 @@ function toPaymentDTO(p: PaymentWithCreatedBy): PaymentDTO {
     createdById: p.createdById,
     createdByName: p.createdBy?.name ?? null,
     createdAt: p.createdAt.toISOString(),
+    rentoutStatus: p.rentout.status as PaymentDTO["rentoutStatus"],
   };
 }
 
@@ -126,7 +127,7 @@ export async function recordRefund(rentoutId: string, isDepositRefund: boolean, 
         notes: input.notes ?? null,
         receiptFileUrl: input.receiptFileUrl ?? null,
       },
-      include: { createdBy: true },
+      ...paymentWithCreatedBy,
     });
     await tx.rentout.update({ where: { id: rentoutId }, data: { status: "Pending Cancel" } });
     await tx.auditLog.create({
@@ -190,4 +191,72 @@ export async function undoRefund(paymentId: number): Promise<void> {
       },
     });
   });
+}
+
+/** Orders in these states are closed: their payments can no longer be changed here. */
+const LOCKED_STATUSES = ["Completed", "Cancelled"];
+
+async function editablePayment(paymentId: number) {
+  const payment = await prisma.payment.findUnique({ where: { id: paymentId }, include: { rentout: true } });
+  if (!payment) throw new HttpError(404, "Payment not found");
+  if (payment.paymentPurpose !== "payment" && payment.paymentPurpose !== "deposit") {
+    throw new HttpError(400, "Refunds can't be edited here; use undo on the order instead");
+  }
+  if (LOCKED_STATUSES.includes(payment.rentout.status)) {
+    throw new HttpError(409, `Order ${payment.rentoutId} is ${payment.rentout.status.toLowerCase()}; its payments are locked`);
+  }
+  return payment;
+}
+
+export type PaymentUpdate = Partial<Omit<PaymentInput, "receiptFileUrl">>;
+
+export async function updatePayment(paymentId: number, input: PaymentUpdate): Promise<PaymentDTO> {
+  const before = await editablePayment(paymentId);
+  const updated = await prisma.$transaction(async (tx) => {
+    const p = await tx.payment.update({
+      where: { id: paymentId },
+      data: {
+        ...(input.amountCents !== undefined ? { amountCents: input.amountCents } : {}),
+        ...(input.paymentDate !== undefined ? { paymentDate: new Date(input.paymentDate) } : {}),
+        ...(input.paidBy !== undefined ? { paidBy: input.paidBy } : {}),
+        ...(input.paymentMode !== undefined ? { paymentMode: input.paymentMode } : {}),
+        ...(input.referenceNumber !== undefined ? { referenceNumber: input.referenceNumber } : {}),
+        ...(input.notes !== undefined ? { notes: input.notes } : {}),
+      },
+      ...paymentWithCreatedBy,
+    });
+    await tx.auditLog.create({
+      data: {
+        action: "payment_edit",
+        rentoutId: before.rentoutId,
+        beforeJson: JSON.stringify({ paymentId, amountCents: before.amountCents, paymentDate: before.paymentDate, paymentMode: before.paymentMode }),
+        afterJson: JSON.stringify({ paymentId, amountCents: p.amountCents, paymentDate: p.paymentDate, paymentMode: p.paymentMode }),
+      },
+    });
+    return p;
+  });
+  return toPaymentDTO(updated);
+}
+
+export async function deletePayment(paymentId: number): Promise<void> {
+  const before = await editablePayment(paymentId);
+  await prisma.$transaction(async (tx) => {
+    // Notifications may point at this payment; detach them first.
+    await tx.notification.updateMany({ where: { relatedPaymentId: paymentId }, data: { relatedPaymentId: null } });
+    await tx.payment.delete({ where: { id: paymentId } });
+    await tx.auditLog.create({
+      data: {
+        action: "payment_delete",
+        rentoutId: before.rentoutId,
+        beforeJson: JSON.stringify({ paymentId, amountCents: before.amountCents, purpose: before.paymentPurpose, paymentDate: before.paymentDate }),
+        afterJson: JSON.stringify(null),
+      },
+    });
+  });
+}
+
+export async function getPayment(paymentId: number): Promise<PaymentDTO> {
+  const p = await prisma.payment.findUnique({ where: { id: paymentId }, ...paymentWithCreatedBy });
+  if (!p) throw new HttpError(404, "Payment not found");
+  return toPaymentDTO(p);
 }

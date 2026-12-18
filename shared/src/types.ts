@@ -40,7 +40,7 @@ export type PricingDiscountType = (typeof PRICING_DISCOUNT_TYPES)[number];
 export const ROUND_OFF_MODES = ["nearest_ten", "nearest_one"] as const;
 export type RoundOffMode = (typeof ROUND_OFF_MODES)[number];
 
-export const CALENDAR_VIEWS = ["timeline", "month", "agenda"] as const;
+export const CALENDAR_VIEWS = ["month", "week", "day", "timeline", "agenda"] as const;
 export type CalendarViewMode = (typeof CALENDAR_VIEWS)[number];
 
 export interface BranchDTO {
@@ -232,6 +232,8 @@ export interface PaymentDTO {
   createdById: number | null;
   createdByName?: string | null;
   createdAt: string;
+  /** status of the order the payment belongs to (list endpoint only) */
+  rentoutStatus?: BookingStatus;
 }
 
 export interface RentoutDTO {

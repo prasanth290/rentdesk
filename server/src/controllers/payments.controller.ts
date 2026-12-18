@@ -5,8 +5,11 @@ import {
   recordRefund,
   confirmCancellation,
   undoRefund,
+  updatePayment,
+  getPayment,
+  deletePayment,
 } from "../services/payments.service.js";
-import { paymentInputSchema, refundInputSchema, paymentQuerySchema } from "../schemas/payment.schema.js";
+import { paymentInputSchema, refundInputSchema, paymentQuerySchema, paymentUpdateSchema } from "../schemas/payment.schema.js";
 
 export async function list(req: Request, res: Response, next: NextFunction) {
   try {
@@ -48,6 +51,31 @@ export async function undo(req: Request, res: Response, next: NextFunction) {
   try {
     await undoRefund(Number(req.params.paymentId));
     res.status(204).end();
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function update(req: Request, res: Response, next: NextFunction) {
+  try {
+    res.json(await updatePayment(Number(req.params.paymentId), paymentUpdateSchema.parse(req.body)));
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function remove(req: Request, res: Response, next: NextFunction) {
+  try {
+    await deletePayment(Number(req.params.paymentId));
+    res.status(204).end();
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function getOne(req: Request, res: Response, next: NextFunction) {
+  try {
+    res.json(await getPayment(Number(req.params.paymentId)));
   } catch (err) {
     next(err);
   }

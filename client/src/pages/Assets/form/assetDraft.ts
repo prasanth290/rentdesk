@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useReducer } from "react";
+/** Rupee-space editing model for an asset, and conversion to/from the API shape. */
 import type {
   AssetDTO,
   AssetLinkDTO,
@@ -6,7 +6,7 @@ import type {
   DiscountType,
   PackageItemDTO,
 } from "@aeoncare/shared";
-import { fromBasisPoints, fromCents } from "@aeoncare/shared";
+import { fromBasisPoints, fromCents, toBasisPoints, toCents } from "@aeoncare/shared";
 
 export interface StockDraft {
   branchId: number;
@@ -21,7 +21,7 @@ export interface DraftCalculationMethod {
   priceWithGst: number;
 }
 
-export interface WizardDraft {
+export interface AssetDraft {
   id?: number;
   name: string;
   barcode: string;
@@ -46,7 +46,7 @@ export interface WizardDraft {
   assetLinks: AssetLinkDTO[];
 }
 
-export const EMPTY_DRAFT: WizardDraft = {
+export const EMPTY_DRAFT: AssetDraft = {
   name: "",
   barcode: "",
   purchasePrice: "",
@@ -70,7 +70,7 @@ export const EMPTY_DRAFT: WizardDraft = {
   assetLinks: [],
 };
 
-export function draftFromAsset(asset: AssetDTO): WizardDraft {
+export function draftFromAsset(asset: AssetDTO): AssetDraft {
   return {
     id: asset.id,
     name: asset.name,
@@ -99,59 +99,44 @@ export function draftFromAsset(asset: AssetDTO): WizardDraft {
       price: fromCents(m.priceCents),
       priceWithGst: fromCents(m.priceWithGstCents),
     })),
-    stocks: asset.stocks.map((s) => ({ branchId: s.branchId, quantity: s.quantity, underMaintenance: 0 })),
+    stocks: asset.stocks.map((s) => ({ branchId: s.branchId, quantity: s.quantity, underMaintenance: s.underMaintenance ?? 0 })),
     images: asset.images.map((i) => ({ url: i.url, sortOrder: i.sortOrder })),
     packageItems: asset.packageItems,
     assetLinks: asset.assetLinks,
   };
 }
 
-type Action = { type: "PATCH"; patch: Partial<WizardDraft> } | { type: "RESET"; draft: WizardDraft };
 
-function reducer(state: WizardDraft, action: Action): WizardDraft {
-  switch (action.type) {
-    case "PATCH":
-      return { ...state, ...action.patch };
-    case "RESET":
-      return action.draft;
-    default:
-      return state;
-  }
-}
-
-interface WizardContextValue {
-  draft: WizardDraft;
-  patch: (patch: Partial<WizardDraft>) => void;
-  reset: (draft?: WizardDraft) => void;
-  step: number;
-  setStep: (step: number) => void;
-}
-
-const WizardContext = createContext<WizardContextValue | undefined>(undefined);
-
-export function WizardProvider({
-  initialDraft,
-  children,
-}: {
-  initialDraft: WizardDraft;
-  children: React.ReactNode;
-}) {
-  const [draft, dispatch] = useReducer(reducer, initialDraft);
-  const [step, setStep] = React.useState(0);
-
-  const value: WizardContextValue = {
-    draft,
-    patch: (patch) => dispatch({ type: "PATCH", patch }),
-    reset: (d) => dispatch({ type: "RESET", draft: d ?? EMPTY_DRAFT }),
-    step,
-    setStep,
+export function toPayload(draft: AssetDraft) {
+  return {
+    name: draft.name,
+    barcode: draft.barcode || null,
+    purchasePriceCents: draft.purchasePrice ? toCents(Number(draft.purchasePrice)) : null,
+    purchaseDate: draft.purchaseDate || null,
+    unit: draft.unit || null,
+    description: draft.description || null,
+    brandId: draft.brandId === "" ? null : draft.brandId,
+    model: draft.model || null,
+    categoryId: draft.categoryId === "" ? null : draft.categoryId,
+    hsnCode: draft.hsnCode || null,
+    depositCents: draft.deposit ? toCents(Number(draft.deposit)) : null,
+    gstPercentBasisPoints: toBasisPoints(draft.gstPercent),
+    discountType: draft.discountType || null,
+    discountValue: !draft.discountType || !draft.discountValue
+      ? null
+      : draft.discountType === "PERCENT"
+        ? toBasisPoints(Number(draft.discountValue))
+        : toCents(Number(draft.discountValue)),
+    noInventoryTracking: draft.noInventoryTracking,
+    enableSerialNumber: draft.enableSerialNumber,
+    images: draft.images,
+    calculationMethods: draft.calculationMethods.map((m) => ({
+      method: m.method,
+      priceCents: toCents(m.price),
+      priceWithGstCents: toCents(m.priceWithGst),
+    })),
+    packageItems: draft.packageItems,
+    assetLinks: draft.assetLinks,
+    stocks: draft.stocks,
   };
-
-  return <WizardContext.Provider value={value}>{children}</WizardContext.Provider>;
-}
-
-export function useWizard(): WizardContextValue {
-  const ctx = useContext(WizardContext);
-  if (!ctx) throw new Error("useWizard must be used within WizardProvider");
-  return ctx;
 }

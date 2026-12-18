@@ -6,13 +6,14 @@ import { useCalendarStore } from "../../state/calendarStore.js";
 
 export function AgendaView() {
   const { selectedBranchId } = useBranch();
-  const { from, to, recordType, statuses } = useCalendarStore();
+  const { date, recordTypes, statuses } = useCalendarStore();
 
-  const rangeFrom = from ?? addDays(todayInKolkata(), -30).toISOString();
-  const rangeTo = to ?? addDays(todayInKolkata(), 30).toISOString();
+  const anchor = date ? new Date(`${date}T00:00:00Z`) : todayInKolkata();
+  const rangeFrom = addDays(anchor, -30).toISOString();
+  const rangeTo = addDays(anchor, 30).toISOString();
 
   const { data: bookings = [], isLoading } = useCalendarBookings({
-    recordType,
+    recordTypes,
     from: rangeFrom,
     to: rangeTo,
     status: statuses,

@@ -22,8 +22,10 @@ export const api = {
   patch: <T>(path: string, data: unknown) =>
     request<T>(path, { method: "PATCH", body: JSON.stringify(data) }),
   delete: <T>(path: string) => request<T>(path, { method: "DELETE" }),
-  upload: async <T>(path: string, file: File, fieldName = "image"): Promise<T> => {
+  upload: async <T>(path: string, file: File, fieldName = "image", extra?: Record<string, string>): Promise<T> => {
     const form = new FormData();
+    // Text fields first so multer has them in req.body when it handles the file.
+    for (const [k, v] of Object.entries(extra ?? {})) form.append(k, v);
     form.append(fieldName, file);
     const res = await fetch(`${BASE}${path}`, { method: "POST", body: form });
     if (!res.ok) {

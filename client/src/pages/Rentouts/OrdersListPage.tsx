@@ -1,0 +1,294 @@
+import { useMemo, useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
+import clsx from "clsx";
+import { BOOKING_STATUSES, STATUS_COLORS, formatDDMMYYYY, type BookingStatus, type RentoutListRowDTO } from "@aeoncare/shared";
+import { Header } from "../../components/layout/Header.js";
+import { Dropdown, IconButton, MenuItem } from "../../components/Dropdown.js";
+import { useBranch } from "../../state/branchStore.js";
+import { RentoutsFilterProvider, useRentoutsFilter } from "../../state/rentoutsStore.js";
+import { useRentouts } from "../../hooks/useRentouts.js";
+import { ORDER_COLUMNS, RentoutTable, useOrderColumns } from "./RentoutTable.js";
+
+type OrderType = "rentout" | "quotation";
+type DayWindow = "" | "today" | "tomorrow" | "week" | "overdue";
+
+const WINDOW_LABEL: Record<Exclude<DayWindow, "">, string> = {
+  today: "Today",
+  tomorrow: "Tomorrow",
+  week: "Next 7 days",
+  overdue: "Overdue",
+};
+
+const dayStr = (offset = 0) => {
+  const d = new Date();
+  d.setDate(d.getDate() + offset);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
+function inWindow(isoDate: string, w: DayWindow): boolean {
+  const day = isoDate.slice(0, 10);
+  switch (w) {
+    case "":
+      return true;
+    case "today":
+      return day === dayStr(0);
+    case "tomorrow":
+      return day === dayStr(1);
+    case "week":
+      return day >= dayStr(0) && day <= dayStr(6);
+    case "overdue":
+      return day < dayStr(0);
+  }
+}
+
+const Chevron = () => (
+  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4">
+    <path d="m6 9 6 6 6-6" />
+  </svg>
+);
+
+function QuickButton({ icon, label, active }: { icon: ReactNode; label: string; active?: boolean }) {
+  return (
+    <span
+      className={clsx(
+        "inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-sm font-semibold shadow-sm",
+        active ? "border-primary bg-primary-soft text-primary" : "border-line bg-surface text-ink hover:bg-background",
+      )}
+    >
+      {icon}
+      {label}
+      <Chevron />
+    </span>
+  );
+}
+
+function exportCsv(rows: RentoutListRowDTO[], type: OrderType) {
+  const header = ["Number", "Customer", "Mobile", "Rent from", "Rent to", "Transport type", "Assigned to", "Grand total", "Rent paid", "Balance / Refund", "Status"];
+  const body = rows.map((r) => [
+    r.id,
+    r.customerName,
+    r.customerMobile ?? "",
+    formatDDMMYYYY(r.rentFrom),
+    formatDDMMYYYY(r.rentTo),
+    r.transportType ?? "",
+    r.assignedToName ?? "",
+    (r.grandTotalCents / 100).toFixed(2),
+    (r.paidCents / 100).toFixed(2),
+    (r.rentBalanceOrRefundCents / 100).toFixed(2),
+    r.status,
+  ]);
+  const csv = [header, ...body].map((row) => row.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\r\n");
+  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${type}s-${dayStr(0)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function OrdersListInner({ type }: { type: OrderType }) {
+  const { selectedBranchId } = useBranch();
+  const { statuses, q, searchOnAssets, setStatuses, toggleStatus, setQ, setSearchOnAssets } = useRentoutsFilter();
+  const [delivery, setDelivery] = useState<DayWindow>("");
+  const [ret, setRet] = useState<DayWindow>("");
+  const columns = useOrderColumns();
+
+  const { data = [], isLoading } = useRentouts({
+    type,
+    status: statuses,
+    branchId: selectedBranchId,
+    q: q || undefined,
+    searchOnAssets: type === "rentout" ? searchOnAssets : undefined,
+  });
+
+  const rows = useMemo(() => data.filter((r) => inWindow(r.rentFrom, delivery) && inWindow(r.rentTo, ret)), [data, delivery, ret]);
+
+  const isRentout = type === "rentout";
+  const title = isRentout ? "Rentouts" : "Quotations";
+
+  return (
+    <>
+      <Header title={title} subtitle={isRentout ? "Active and past equipment bookings" : "Quotes awaiting confirmation"} />
+
+      <div className="mx-3 mt-3 flex flex-wrap items-start gap-3 rounded-xl border border-line bg-surface px-4 py-3">
+        <Link to={`/${type}s/new`} className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-semibold text-white shadow-sm hover:bg-primary-dark">
+          <span className="text-lg leading-none">+</span> {isRentout ? "Rentout" : "Quotation"}
+        </Link>
+
+        <div className="flex flex-col gap-1">
+          <div className="relative">
+            <input
+              type="search"
+              placeholder=" "
+              value={q ?? ""}
+              onChange={(e) => setQ(e.target.value || undefined)}
+              className="peer h-10 w-64 rounded-lg border border-slate-300 bg-surface pl-3 pr-9 text-sm outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+            />
+            <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 bg-surface px-1 text-sm text-muted transition-all peer-focus:-top-2 peer-focus:translate-y-0 peer-focus:text-[11px] peer-[:not(:placeholder-shown)]:-top-2 peer-[:not(:placeholder-shown)]:translate-y-0 peer-[:not(:placeholder-shown)]:text-[11px]">
+              Search
+            </span>
+            <svg className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-500" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.5-3.5" />
+            </svg>
+          </div>
+          {isRentout ? (
+            <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-600">
+              <span className={clsx("relative h-4 w-7 rounded-full transition-colors", searchOnAssets ? "bg-primary" : "bg-slate-300")}>
+                <span className={clsx("absolute top-0.5 h-3 w-3 rounded-full bg-white shadow transition-all", searchOnAssets ? "left-3.5" : "left-0.5")} />
+              </span>
+              <input type="checkbox" className="sr-only" checked={searchOnAssets} onChange={(e) => setSearchOnAssets(e.target.checked)} />
+              Search on assets also
+            </label>
+          ) : null}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 pt-0.5">
+          <span className="text-sm font-semibold text-ink">Quick view:</span>
+
+          <Dropdown
+            trigger={() => (
+              <QuickButton
+                active={statuses.length > 0}
+                label={statuses.length ? `${statuses.length} status${statuses.length > 1 ? "es" : ""}` : "Filtered orders"}
+                icon={
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+                    <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />
+                  </svg>
+                }
+              />
+            )}
+            panelClassName="w-56"
+          >
+            <div className="max-h-80 overflow-y-auto py-1">
+              <MenuItem onClick={() => setStatuses([])} active={statuses.length === 0}>
+                All statuses
+              </MenuItem>
+              {BOOKING_STATUSES.map((s: BookingStatus) => (
+                <label key={s} className="flex cursor-pointer items-center gap-2 px-3 py-1.5 text-sm hover:bg-background">
+                  <input type="checkbox" className="h-4 w-4 accent-primary" checked={statuses.includes(s)} onChange={() => toggleStatus(s)} />
+                  <span className="h-2 w-2 rounded-full" style={{ background: STATUS_COLORS[s] }} />
+                  {s}
+                </label>
+              ))}
+            </div>
+          </Dropdown>
+
+          {isRentout ? (
+            <>
+              <Dropdown
+                trigger={() => (
+                  <QuickButton
+                    active={!!delivery}
+                    label={delivery ? `Delivery · ${WINDOW_LABEL[delivery]}` : "Delivery"}
+                    icon={
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                        <rect x="2" y="7" width="12" height="9" rx="1" />
+                        <path d="M14 10h4l3 3v3h-7" />
+                        <circle cx="6" cy="18" r="1.5" />
+                        <circle cx="17" cy="18" r="1.5" />
+                      </svg>
+                    }
+                  />
+                )}
+              >
+                {(close) => (
+                  <>
+                    {(["", "today", "tomorrow", "week"] as DayWindow[]).map((w) => (
+                      <MenuItem key={w} active={delivery === w} onClick={() => (setDelivery(w), close())}>
+                        {w ? `Going out ${WINDOW_LABEL[w as Exclude<DayWindow, "">].toLowerCase()}` : "Any delivery date"}
+                      </MenuItem>
+                    ))}
+                  </>
+                )}
+              </Dropdown>
+              <Dropdown
+                trigger={() => (
+                  <QuickButton
+                    active={!!ret}
+                    label={ret ? `Return · ${WINDOW_LABEL[ret]}` : "Return"}
+                    icon={
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+                        <path d="M9 14 4 9l5-5" />
+                        <path d="M4 9h10a6 6 0 0 1 0 12h-3" />
+                      </svg>
+                    }
+                  />
+                )}
+              >
+                {(close) => (
+                  <>
+                    {(["", "today", "tomorrow", "week", "overdue"] as DayWindow[]).map((w) => (
+                      <MenuItem key={w} active={ret === w} onClick={() => (setRet(w), close())}>
+                        {w ? `Due back ${WINDOW_LABEL[w as Exclude<DayWindow, "">].toLowerCase()}` : "Any return date"}
+                      </MenuItem>
+                    ))}
+                  </>
+                )}
+              </Dropdown>
+            </>
+          ) : null}
+
+          {statuses.length || delivery || ret ? (
+            <button
+              type="button"
+              onClick={() => {
+                setStatuses([]);
+                setDelivery("");
+                setRet("");
+              }}
+              className="text-xs font-semibold text-primary hover:underline"
+            >
+              Clear
+            </button>
+          ) : null}
+        </div>
+
+        <div className="ml-auto flex items-center gap-2 pt-0.5">
+          <IconButton title="Export to CSV" tone="green" onClick={() => exportCsv(rows, type)}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+              <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />
+            </svg>
+          </IconButton>
+          <Dropdown
+            align="right"
+            title="Columns"
+            panelClassName="w-56"
+            trigger={() => (
+              <IconButton title="Choose columns">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                  <rect x="3" y="4" width="18" height="16" rx="2" />
+                  <path d="M9 4v16M15 4v16" />
+                </svg>
+              </IconButton>
+            )}
+          >
+            <p className="px-3 pb-1 pt-1.5 text-xs font-semibold text-muted">Columns</p>
+            <div className="max-h-80 overflow-y-auto">
+              {ORDER_COLUMNS.map((c) => (
+                <label key={c.key} className="flex cursor-pointer items-center gap-2 px-3 py-1.5 text-sm hover:bg-background">
+                  <input type="checkbox" className="h-4 w-4 accent-primary" checked={columns.on.includes(c.key)} onChange={() => columns.toggle(c.key)} />
+                  {c.label}
+                </label>
+              ))}
+            </div>
+          </Dropdown>
+        </div>
+      </div>
+
+      {isLoading ? (
+        <p className="p-8 text-center text-sm text-muted">Loading {title.toLowerCase()}…</p>
+      ) : (
+        <RentoutTable rows={rows} basePath={`/${type}s` as "/rentouts" | "/quotations"} visible={columns.on} />
+      )}
+    </>
+  );
+}
+
+export function OrdersListPage({ type }: { type: OrderType }) {
+  return (
+    <RentoutsFilterProvider>
+      <OrdersListInner type={type} />
+    </RentoutsFilterProvider>
+  );
+}

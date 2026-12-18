@@ -1,187 +1,178 @@
 import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import clsx from "clsx";
+import { formatCentsINR, formatDDMMYYYY, type AssetDTO } from "@aeoncare/shared";
 import { Header } from "../../components/layout/Header.js";
 import { ConfirmDialog } from "../../components/ConfirmDialog.js";
+import { Dropdown, IconButton } from "../../components/Dropdown.js";
+import { FloatInput, FloatSelect } from "../../components/form/Float.js";
+import { Toggle } from "../../components/form/Toggle.js";
+import { downloadCsv } from "../../components/table/RowActions.js";
 import { useBranch } from "../../state/branchStore.js";
 import { useAssets, useCategories, useDeleteAsset } from "../../hooks/useAssets.js";
 import { AssetGrid } from "./AssetGrid.js";
-import { AssetTable } from "./AssetTable.js";
-import { AssetWizard } from "./wizard/AssetWizard.js";
-import type { AssetDTO } from "@aeoncare/shared";
-import { formatCentsINR } from "@aeoncare/shared";
+import { AssetTable, priceFor, revenueFor } from "./AssetTable.js";
 
 type ViewMode = "grid" | "table";
+const VIEW_KEY = "aeoncare.assetsView";
+const rupees = (c: number | undefined) => (c != null ? (c / 100).toFixed(2) : "");
 
 export function AssetsPage() {
+  const navigate = useNavigate();
   const { selectedBranchId } = useBranch();
-  const [view, setView] = useState<ViewMode>("grid");
+  const [view, setViewState] = useState<ViewMode>(() => (localStorage.getItem(VIEW_KEY) === "grid" ? "grid" : "table"));
+  const setView = (v: ViewMode) => (setViewState(v), localStorage.setItem(VIEW_KEY, v));
   const [search, setSearch] = useState("");
   const [categoryId, setCategoryId] = useState<number | undefined>(undefined);
   const [availability, setAvailability] = useState<"available" | "full" | undefined>(undefined);
   const [showRevenue, setShowRevenue] = useState(false);
-  const [wizardOpen, setWizardOpen] = useState(false);
-  const [editingAsset, setEditingAsset] = useState<AssetDTO | undefined>(undefined);
+  const [selected, setSelected] = useState<Set<number>>(new Set());
   const [pendingDelete, setPendingDelete] = useState<AssetDTO | undefined>(undefined);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const { data: categories = [] } = useCategories();
-  const { data: assets = [], isLoading } = useAssets({
-    search: search || undefined,
-    categoryId,
-    branchId: selectedBranchId,
-    availability,
-  });
+  const { data: assets = [], isLoading } = useAssets({ search: search || undefined, categoryId, branchId: selectedBranchId, availability });
   const deleteAsset = useDeleteAsset();
+  const filtered = categoryId !== undefined || availability !== undefined;
+  const totalRevenue = assets.reduce((s, a) => s + revenueFor(a), 0);
 
-  function openCreate() {
-    setEditingAsset(undefined);
-    setWizardOpen(true);
+  function exportCsv() {
+    const rows = selected.size ? assets.filter((a) => selected.has(a.id)) : assets;
+    downloadCsv("assets.csv", [
+      ["Name", "Category", "Brand", "Model", "Calculation method", "Purchase price", "Purchase date", "Day price", "Hour price", "Month price", "Flat rate", "Available", "Total", "Rentals"],
+      ...rows.map((a) => [
+        a.name,
+        a.categoryName ?? "",
+        a.brandName ?? "",
+        a.model ?? "",
+        a.calculationMethods.map((m) => m.method).join(" / "),
+        rupees(a.purchasePriceCents ?? undefined),
+        a.purchaseDate ? formatDDMMYYYY(a.purchaseDate) : "",
+        rupees(priceFor(a, "Day")),
+        rupees(priceFor(a, "Hour")),
+        rupees(priceFor(a, "Month")),
+        rupees(priceFor(a, "Flat")),
+        a.availableQuantity,
+        a.totalQuantity,
+        a.totalRentals ?? 0,
+      ]),
+    ]);
   }
-
-  function openEdit(asset: AssetDTO) {
-    setEditingAsset(asset);
-    setWizardOpen(true);
-  }
-
-  function handleDelete(asset: AssetDTO) {
-    setPendingDelete(asset);
-  }
-
-  function confirmDelete() {
-    if (pendingDelete) deleteAsset.mutate(pendingDelete.id);
-    setPendingDelete(undefined);
-  }
-
-  const totalRevenueCents = assets.reduce((sum, a) => {
-    const day = a.calculationMethods.find((m) => m.method === "Day")?.priceWithGstCents ?? 0;
-    return sum + day * (a.totalRentals ?? 0);
-  }, 0);
 
   return (
     <>
       <Header title="Assets" subtitle="Equipment catalog, pricing and stock" />
 
-      <div className="flex flex-col gap-4 mx-3 mt-3 rounded-xl border border-line bg-surface px-4 py-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <input
-            type="search"
-            placeholder="Search assets..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-64 rounded-lg border border-black/10 bg-background px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-primary"
-          />
+      <div className="mx-3 mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3">
+        <Link to="/assets/new" className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-primary-dark">
+          <span className="text-base leading-none">+</span> Asset
+        </Link>
+        <FloatInput label="Search name or barcode" type="search" className="w-72" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <Toggle checked={showRevenue} onChange={setShowRevenue}>
+          Show total revenue
+        </Toggle>
+        {showRevenue ? (
+          <span className="rounded-lg bg-[#E3F6E8] px-3 py-1.5 text-sm font-semibold text-[#1F8A3A]" title="Estimated: day (or month) price × number of rentals">
+            Revenue: <span className="num">{formatCentsINR(totalRevenue)}</span>
+          </span>
+        ) : null}
+        {filtered ? (
+          <span className="flex items-center gap-2 text-xs">
+            {categoryId !== undefined ? <span className="rounded-full bg-primary-soft px-2.5 py-1 font-semibold text-primary">{categories.find((c) => c.id === categoryId)?.name}</span> : null}
+            {availability ? <span className="rounded-full bg-primary-soft px-2.5 py-1 font-semibold text-primary">{availability === "available" ? "Available" : "Fully booked"}</span> : null}
+            <button type="button" onClick={() => (setCategoryId(undefined), setAvailability(undefined))} className="font-semibold text-primary hover:underline">
+              Clear
+            </button>
+          </span>
+        ) : null}
 
-          <button
-            type="button"
-            onClick={openCreate}
-            className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary/90"
-          >
-            + Asset
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setShowRevenue((v) => !v)}
-            className={clsx(
-              "rounded-lg border px-3 py-2 text-sm font-medium",
-              showRevenue ? "border-primary bg-primary/10 text-primary" : "border-black/10 text-ink",
+        <div className="ml-auto flex items-center gap-2">
+          {selected.size ? (
+            <span className="text-xs text-muted">
+              {selected.size} selected ·{" "}
+              <button type="button" className="font-semibold text-primary hover:underline" onClick={() => setSelected(new Set())}>
+                clear
+              </button>
+            </span>
+          ) : null}
+          <IconButton title={selected.size ? `Export ${selected.size} selected to CSV` : "Export to CSV"} tone="green" onClick={exportCsv}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+              <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />
+            </svg>
+          </IconButton>
+          <IconButton title={view === "table" ? "Grid view" : "Table view"} onClick={() => setView(view === "table" ? "grid" : "table")}>
+            {view === "table" ? (
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" />
+              </svg>
+            ) : (
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                <path d="M4 6h16M4 12h16M4 18h16" />
+              </svg>
+            )}
+          </IconButton>
+          <Dropdown
+            align="right"
+            title="Filters"
+            panelClassName="w-64 p-3"
+            trigger={() => (
+              <IconButton title="Filters">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+                  <path d="M4 6h16M7 12h10M10 18h4" />
+                </svg>
+              </IconButton>
             )}
           >
-            Show total revenue
-          </button>
-
-          <button type="button" className="rounded-lg border border-black/10 px-3 py-2 text-sm font-medium text-ink">
-            Export
-          </button>
-
-          <div className="ml-auto flex items-center gap-1 rounded-lg border border-black/10 p-1">
-            <button
-              type="button"
-              onClick={() => setView("grid")}
-              className={clsx("rounded-md px-3 py-1.5 text-sm font-medium", view === "grid" ? "bg-primary text-white" : "text-muted")}
-            >
-              Grid
-            </button>
-            <button
-              type="button"
-              onClick={() => setView("table")}
-              className={clsx("rounded-md px-3 py-1.5 text-sm font-medium", view === "table" ? "bg-primary text-white" : "text-muted")}
-            >
-              Table
-            </button>
-          </div>
+            <div className="flex flex-col gap-4 pt-2">
+              <FloatSelect label="Category" value={categoryId ?? ""} onChange={(e) => setCategoryId(e.target.value ? Number(e.target.value) : undefined)}>
+                <option value="" />
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </FloatSelect>
+              <FloatSelect label="Availability" value={availability ?? ""} onChange={(e) => setAvailability((e.target.value || undefined) as typeof availability)}>
+                <option value="" />
+                <option value="available">Available</option>
+                <option value="full">Fully booked</option>
+              </FloatSelect>
+            </div>
+          </Dropdown>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-medium uppercase tracking-wide text-muted">Filter:</span>
-          <button
-            type="button"
-            onClick={() => setCategoryId(undefined)}
-            className={clsx(
-              "rounded-full px-3 py-1 text-xs font-medium",
-              categoryId === undefined ? "bg-primary text-white" : "bg-background text-muted",
-            )}
-          >
-            All categories
-          </button>
-          {categories.map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              onClick={() => setCategoryId(categoryId === c.id ? undefined : c.id)}
-              className={clsx(
-                "rounded-full px-3 py-1 text-xs font-medium",
-                categoryId === c.id ? "bg-primary text-white" : "bg-background text-muted",
-              )}
-            >
-              {c.name}
-            </button>
-          ))}
-          <span className="mx-2 h-4 w-px bg-black/10" />
-          <button
-            type="button"
-            onClick={() => setAvailability(availability === "available" ? undefined : "available")}
-            className={clsx(
-              "rounded-full px-3 py-1 text-xs font-medium",
-              availability === "available" ? "bg-sage text-white" : "bg-background text-muted",
-            )}
-          >
-            Available
-          </button>
-          <button
-            type="button"
-            onClick={() => setAvailability(availability === "full" ? undefined : "full")}
-            className={clsx(
-              "rounded-full px-3 py-1 text-xs font-medium",
-              availability === "full" ? "bg-coral text-white" : "bg-background text-muted",
-            )}
-          >
-            Fully booked
-          </button>
-        </div>
-
-        {showRevenue && (
-          <p className="num text-sm font-medium text-ink">
-            Total revenue (filtered): {formatCentsINR(totalRevenueCents)}
-          </p>
-        )}
       </div>
+
+      {deleteError ? <p className="mx-3 mt-3 rounded-lg bg-coral/10 px-3 py-2 text-sm text-coral">{deleteError}</p> : null}
 
       {isLoading ? (
         <p className="p-8 text-center text-sm text-muted">Loading assets…</p>
+      ) : assets.length === 0 ? (
+        <p className="mx-3 mt-3 rounded-xl border border-line bg-surface p-8 text-center text-sm text-muted">
+          {search || filtered ? "No assets match the current search and filters." : "No assets yet. Add your first one with + Asset."}
+        </p>
       ) : view === "grid" ? (
-        <AssetGrid assets={assets} onEdit={openEdit} onDelete={handleDelete} />
+        <div className={clsx("mx-3 mt-3")}>
+          <AssetGrid assets={assets} onEdit={(a) => navigate(`/assets/${a.id}/edit`)} onDelete={setPendingDelete} />
+        </div>
       ) : (
-        <AssetTable assets={assets} onEdit={openEdit} onDelete={handleDelete} />
+        <AssetTable assets={assets} showRevenue={showRevenue} selected={selected} onSelect={setSelected} onDelete={setPendingDelete} />
       )}
-
-      {wizardOpen && <AssetWizard asset={editingAsset} onClose={() => setWizardOpen(false)} />}
 
       {pendingDelete && (
         <ConfirmDialog
           title="Delete asset"
           message={`Delete "${pendingDelete.name}"? This cannot be undone.`}
-          onConfirm={confirmDelete}
           onCancel={() => setPendingDelete(undefined)}
+          onConfirm={async () => {
+            const target = pendingDelete;
+            setPendingDelete(undefined);
+            setDeleteError(null);
+            try {
+              await deleteAsset.mutateAsync(target.id);
+            } catch (err) {
+              setDeleteError(err instanceof Error ? err.message : "Could not delete the asset.");
+            }
+          }}
         />
       )}
     </>
