@@ -61,8 +61,8 @@ export function RevenueTrendChart() {
           <AreaChart data={data?.points ?? []} margin={{ top: 10, right: 16, left: 0, bottom: 0 }}>
             <defs>
               <linearGradient id="revenueFill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#0F5D52" stopOpacity={0.35} />
-                <stop offset="100%" stopColor="#0F5D52" stopOpacity={0.02} />
+                <stop offset="0%" stopColor="#1E4882" stopOpacity={0.35} />
+                <stop offset="100%" stopColor="#1E4882" stopOpacity={0.02} />
               </linearGradient>
             </defs>
             <CartesianGrid strokeDasharray="3 3" stroke="#13242015" vertical={false} />
@@ -79,7 +79,7 @@ export function RevenueTrendChart() {
               labelFormatter={(d) => formatDDMMYYYY(d as string)}
               contentStyle={{ borderRadius: 8, border: "1px solid #13242015", fontSize: 12 }}
             />
-            <Area type="monotone" dataKey="amount" stroke="#0F5D52" strokeWidth={2} fill="url(#revenueFill)" />
+            <Area type="monotone" dataKey="amount" stroke="#1E4882" strokeWidth={2} fill="url(#revenueFill)" />
             {peak && (
               <ReferenceDot
                 x={peak.date}

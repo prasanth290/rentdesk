@@ -10,3 +10,6 @@ server/uploads/*
 .DS_Store
 .claude/settings.local.json
 .claude/scheduled_tasks.lock
+
+# Screen recordings used as design references
+*.mp4

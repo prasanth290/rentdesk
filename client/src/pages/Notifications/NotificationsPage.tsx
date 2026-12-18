@@ -91,7 +91,7 @@ export function NotificationsPage() {
     <>
       <Header title={`Notifications ${unreadCount > 0 ? unreadCount : ""}`} subtitle="Everything happening across the business" />
 
-      <div className="flex flex-wrap items-center gap-3 border-b border-black/5 bg-surface px-6 py-4">
+      <div className="flex flex-wrap items-center gap-3 mx-3 mt-3 rounded-xl border border-line bg-surface px-4 py-3">
         <div className="flex overflow-hidden rounded-lg border border-black/10">
           {(["all", "unread"] as const).map((v) => (
             <button

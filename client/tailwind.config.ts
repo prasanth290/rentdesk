@@ -5,17 +5,19 @@ export default {
   theme: {
     extend: {
       colors: {
-        background: "#F2F5F3",
+        background: "#EEF2F7",
         surface: "#FFFFFF",
-        primary: "#0F5D52",
+        primary: { DEFAULT: "#1E4882", dark: "#163762", soft: "#E6EDF6" },
+        line: "#E3E8EF",
+        tablehead: "#F6F8FB",
         amber: "#E2A33D",
         coral: "#D6584A",
         sage: "#4C9A73",
-        ink: "#132420",
-        muted: "#5E7B73",
+        ink: "#1F2A37",
+        muted: "#6B7280",
         status: {
           draft: "#8C8577",
-          upcoming: "#0F5D52",
+          upcoming: "#2F55D4",
           ongoing: "#E2A33D",
           delivered: "#3D72C4",
           partiallyDelivered: "#2E8B8B",
@@ -27,7 +29,7 @@ export default {
         },
       },
       fontFamily: {
-        heading: ["'Space Grotesk'", "sans-serif"],
+        heading: ["Inter", "sans-serif"],
         body: ["Inter", "sans-serif"],
         mono: ["'IBM Plex Mono'", "monospace"],
       },

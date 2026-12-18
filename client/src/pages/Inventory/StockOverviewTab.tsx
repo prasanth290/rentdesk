@@ -1,3 +1,4 @@
+import { TableCard, usePagination } from "../../components/table/TableCard.js";
 import { useState } from "react";
 import { formatCentsINR } from "@aeoncare/shared";
 import { useCategories } from "../../hooks/useAssets.js";
@@ -23,6 +24,7 @@ export function StockOverviewTab({ branchId }: { branchId: number | undefined })
 
   const filters: StockOverviewFilters = { branchId, categoryId, q: q || undefined, lowStock: lowStockOnly || undefined };
   const { data: rows = [], isLoading } = useStockOverview(filters);
+  const pg = usePagination(rows);
 
   return (
     <>
@@ -35,7 +37,7 @@ export function StockOverviewTab({ branchId }: { branchId: number | undefined })
         <SummaryCard label="Pending returns" value={summary ? String(summary.pendingReturns) : "—"} />
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 border-b border-black/5 bg-surface px-6 py-4 mt-4">
+      <div className="flex flex-wrap items-center gap-3 mx-3 mt-3 rounded-xl border border-line bg-surface px-4 py-3">
         <input
           type="search"
           placeholder="Search assets..."
@@ -71,42 +73,42 @@ export function StockOverviewTab({ branchId }: { branchId: number | undefined })
       ) : rows.length === 0 ? (
         <p className="p-8 text-center text-sm text-muted">No assets match the current filters.</p>
       ) : (
-        <div className="overflow-x-auto px-6 pb-6 pt-4">
+        <TableCard pagination={pg}>
           <table className="w-full min-w-[900px] border-separate border-spacing-0 text-sm">
             <thead>
-              <tr className="text-left text-xs font-medium uppercase tracking-wide text-muted">
-                <th className="whitespace-nowrap border-b border-black/5 bg-background px-3 py-2">Asset</th>
-                <th className="whitespace-nowrap border-b border-black/5 bg-background px-3 py-2">Branch</th>
-                <th className="whitespace-nowrap border-b border-black/5 bg-background px-3 py-2">Total qty</th>
-                <th className="whitespace-nowrap border-b border-black/5 bg-background px-3 py-2">Available</th>
-                <th className="whitespace-nowrap border-b border-black/5 bg-background px-3 py-2">Out on rent</th>
-                <th className="whitespace-nowrap border-b border-black/5 bg-background px-3 py-2">Upcoming</th>
-                <th className="whitespace-nowrap border-b border-black/5 bg-background px-3 py-2">In repair</th>
-                <th className="whitespace-nowrap border-b border-black/5 bg-background px-3 py-2">Low stock</th>
-                <th className="whitespace-nowrap border-b border-black/5 bg-background px-3 py-2">Waitlist</th>
+              <tr className="text-left text-xs font-semibold text-slate-600">
+                <th className="whitespace-nowrap border-b border-line bg-tablehead px-3 py-3">Asset</th>
+                <th className="whitespace-nowrap border-b border-line bg-tablehead px-3 py-3">Branch</th>
+                <th className="whitespace-nowrap border-b border-line bg-tablehead px-3 py-3">Total qty</th>
+                <th className="whitespace-nowrap border-b border-line bg-tablehead px-3 py-3">Available</th>
+                <th className="whitespace-nowrap border-b border-line bg-tablehead px-3 py-3">Out on rent</th>
+                <th className="whitespace-nowrap border-b border-line bg-tablehead px-3 py-3">Upcoming</th>
+                <th className="whitespace-nowrap border-b border-line bg-tablehead px-3 py-3">In repair</th>
+                <th className="whitespace-nowrap border-b border-line bg-tablehead px-3 py-3">Low stock</th>
+                <th className="whitespace-nowrap border-b border-line bg-tablehead px-3 py-3">Waitlist</th>
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => (
-                <tr key={`${r.assetId}-${r.branchId}`} className="hover:bg-background/60">
-                  <td className="border-b border-black/5 px-3 py-2 font-medium text-ink">{r.assetName}</td>
-                  <td className="border-b border-black/5 px-3 py-2 text-muted">{r.branchName}</td>
-                  <td className="num border-b border-black/5 px-3 py-2">{r.totalQty}</td>
-                  <td className={`num border-b border-black/5 px-3 py-2 font-medium ${r.availableQty <= 0 ? "text-coral" : "text-sage"}`}>
+              {pg.pageItems.map((r) => (
+                <tr key={`${r.assetId}-${r.branchId}`} className="hover:bg-slate-50">
+                  <td className="border-b border-line px-3 py-2.5 font-medium text-ink">{r.assetName}</td>
+                  <td className="border-b border-line px-3 py-2.5 text-muted">{r.branchName}</td>
+                  <td className="num border-b border-line px-3 py-2.5">{r.totalQty}</td>
+                  <td className={`num border-b border-line px-3 py-2.5 font-medium ${r.availableQty <= 0 ? "text-coral" : "text-sage"}`}>
                     {r.availableQty}
                   </td>
-                  <td className="num border-b border-black/5 px-3 py-2 text-muted">{r.outOnRentQty}</td>
-                  <td className="num border-b border-black/5 px-3 py-2 text-muted">{r.upcomingQty}</td>
-                  <td className="num border-b border-black/5 px-3 py-2 text-muted">{r.inRepairQty}</td>
-                  <td className="border-b border-black/5 px-3 py-2">
+                  <td className="num border-b border-line px-3 py-2.5 text-muted">{r.outOnRentQty}</td>
+                  <td className="num border-b border-line px-3 py-2.5 text-muted">{r.upcomingQty}</td>
+                  <td className="num border-b border-line px-3 py-2.5 text-muted">{r.inRepairQty}</td>
+                  <td className="border-b border-line px-3 py-2.5">
                     {r.isLowStock ? <span className="font-medium text-amber">Low</span> : <span className="text-muted">—</span>}
                   </td>
-                  <td className="border-b border-black/5 px-3 py-2 text-muted">{r.waitlist || "—"}</td>
+                  <td className="border-b border-line px-3 py-2.5 text-muted">{r.waitlist || "—"}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-        </div>
+        </TableCard>
       )}
     </>
   );

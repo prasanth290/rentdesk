@@ -1,3 +1,4 @@
+import { TableCard, usePagination } from "../../components/table/TableCard.js";
 import { useState } from "react";
 import { formatCentsINR, formatDDMMYYYY, PURCHASE_ORDER_STATUS_COLORS, PO_PAYMENT_STATUS_COLORS, toCents } from "@aeoncare/shared";
 import type { PurchaseOrderDTO, PurchaseOrderStatus, PoPaymentStatus } from "@aeoncare/shared";
@@ -367,10 +368,11 @@ export function PurchaseOrdersTab({ branchId }: { branchId: number | undefined }
   const [paying, setPaying] = useState<PurchaseOrderDTO | null>(null);
 
   const { data: orders = [], isLoading } = usePurchaseOrders({ q: q || undefined, status });
+  const pg = usePagination(orders);
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-3 border-b border-black/5 bg-surface px-6 py-4">
+      <div className="flex flex-wrap items-center gap-3 mx-3 mt-3 rounded-xl border border-line bg-surface px-4 py-3">
         <input type="search" placeholder="Search by PO number..." value={q} onChange={(e) => setQ(e.target.value)} className="w-64 rounded-lg border border-black/10 bg-background px-3 py-2 text-sm" />
         <select className="rounded-lg border border-black/10 bg-background px-3 py-2 text-sm" value={status ?? ""} onChange={(e) => setStatus(e.target.value || undefined)}>
           <option value="">All statuses</option>
@@ -390,37 +392,37 @@ export function PurchaseOrdersTab({ branchId }: { branchId: number | undefined }
       ) : orders.length === 0 ? (
         <p className="p-8 text-center text-sm text-muted">No purchase orders match the current filters.</p>
       ) : (
-        <div className="overflow-x-auto px-6 pb-6 pt-4">
+        <TableCard pagination={pg}>
           <table className="w-full min-w-[1000px] border-separate border-spacing-0 text-sm">
             <thead>
-              <tr className="text-left text-xs font-medium uppercase tracking-wide text-muted">
-                <th className="whitespace-nowrap border-b border-black/5 bg-background px-3 py-2">PO number</th>
-                <th className="whitespace-nowrap border-b border-black/5 bg-background px-3 py-2">Order date</th>
-                <th className="whitespace-nowrap border-b border-black/5 bg-background px-3 py-2">Supplier</th>
-                <th className="whitespace-nowrap border-b border-black/5 bg-background px-3 py-2">Grand total</th>
-                <th className="whitespace-nowrap border-b border-black/5 bg-background px-3 py-2">Paid</th>
-                <th className="whitespace-nowrap border-b border-black/5 bg-background px-3 py-2">Payment status</th>
-                <th className="whitespace-nowrap border-b border-black/5 bg-background px-3 py-2">Status</th>
-                <th className="whitespace-nowrap border-b border-black/5 bg-background px-3 py-2">Expected delivery</th>
-                <th className="whitespace-nowrap border-b border-black/5 bg-background px-3 py-2">Actions</th>
+              <tr className="text-left text-xs font-semibold text-slate-600">
+                <th className="whitespace-nowrap border-b border-line bg-tablehead px-3 py-3">PO number</th>
+                <th className="whitespace-nowrap border-b border-line bg-tablehead px-3 py-3">Order date</th>
+                <th className="whitespace-nowrap border-b border-line bg-tablehead px-3 py-3">Supplier</th>
+                <th className="whitespace-nowrap border-b border-line bg-tablehead px-3 py-3">Grand total</th>
+                <th className="whitespace-nowrap border-b border-line bg-tablehead px-3 py-3">Paid</th>
+                <th className="whitespace-nowrap border-b border-line bg-tablehead px-3 py-3">Payment status</th>
+                <th className="whitespace-nowrap border-b border-line bg-tablehead px-3 py-3">Status</th>
+                <th className="whitespace-nowrap border-b border-line bg-tablehead px-3 py-3">Expected delivery</th>
+                <th className="whitespace-nowrap border-b border-line bg-tablehead px-3 py-3">Actions</th>
               </tr>
             </thead>
             <tbody>
-              {orders.map((o) => (
-                <tr key={o.id} className="hover:bg-background/60">
-                  <td className="border-b border-black/5 px-3 py-2 font-medium text-ink">{o.id}</td>
-                  <td className="num border-b border-black/5 px-3 py-2">{formatDDMMYYYY(o.orderDate)}</td>
-                  <td className="border-b border-black/5 px-3 py-2 text-muted">{o.supplierName}</td>
-                  <td className="num border-b border-black/5 px-3 py-2 font-medium">{formatCentsINR(o.grandTotalCents)}</td>
-                  <td className="num border-b border-black/5 px-3 py-2 text-muted">{formatCentsINR(o.paidAmountCents)}</td>
-                  <td className="border-b border-black/5 px-3 py-2">
+              {pg.pageItems.map((o) => (
+                <tr key={o.id} className="hover:bg-slate-50">
+                  <td className="border-b border-line px-3 py-2.5 font-medium text-ink">{o.id}</td>
+                  <td className="num border-b border-line px-3 py-2.5">{formatDDMMYYYY(o.orderDate)}</td>
+                  <td className="border-b border-line px-3 py-2.5 text-muted">{o.supplierName}</td>
+                  <td className="num border-b border-line px-3 py-2.5 font-medium">{formatCentsINR(o.grandTotalCents)}</td>
+                  <td className="num border-b border-line px-3 py-2.5 text-muted">{formatCentsINR(o.paidAmountCents)}</td>
+                  <td className="border-b border-line px-3 py-2.5">
                     <GenericStatusPill label={o.paymentStatus} color={PO_PAYMENT_STATUS_COLORS[o.paymentStatus as PoPaymentStatus]} />
                   </td>
-                  <td className="border-b border-black/5 px-3 py-2">
+                  <td className="border-b border-line px-3 py-2.5">
                     <GenericStatusPill label={o.status.replace(/_/g, " ")} color={PURCHASE_ORDER_STATUS_COLORS[o.status as PurchaseOrderStatus]} />
                   </td>
-                  <td className="num border-b border-black/5 px-3 py-2">{o.expectedDelivery ? formatDDMMYYYY(o.expectedDelivery) : "—"}</td>
-                  <td className="border-b border-black/5 px-3 py-2">
+                  <td className="num border-b border-line px-3 py-2.5">{o.expectedDelivery ? formatDDMMYYYY(o.expectedDelivery) : "—"}</td>
+                  <td className="border-b border-line px-3 py-2.5">
                     <div className="flex gap-3">
                       {o.status !== "received" && o.status !== "cancelled" ? (
                         <button type="button" onClick={() => setReceiving(o)} className="text-xs font-medium text-primary hover:underline">
@@ -438,7 +440,7 @@ export function PurchaseOrdersTab({ branchId }: { branchId: number | undefined }
               ))}
             </tbody>
           </table>
-        </div>
+        </TableCard>
       )}
 
       {showCreate ? <CreatePurchaseOrderModal branchId={branchId} onClose={() => setShowCreate(false)} /> : null}

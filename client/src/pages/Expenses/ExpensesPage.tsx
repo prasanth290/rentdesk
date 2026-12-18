@@ -1,3 +1,4 @@
+import { TableCard, usePagination } from "../../components/table/TableCard.js";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { formatCentsINR, formatDDMMYYYY, toCents } from "@aeoncare/shared";
@@ -134,6 +135,7 @@ export function ExpensesPage() {
   const { data: categories = [] } = useExpenseCategories();
   const filters: ExpenseFilters = { q: q || undefined, categoryId, expenseType };
   const { data: expenses = [], isLoading } = useExpenses(filters);
+  const pg = usePagination(expenses);
   const deleteExpense = useDeleteExpense();
 
   const total = expenses.reduce((s, e) => s + e.amountCents, 0);
@@ -142,7 +144,7 @@ export function ExpensesPage() {
     <>
       <Header title="Expenses" subtitle="Global and rentout-tied business costs" />
 
-      <div className="flex flex-wrap items-center gap-3 border-b border-black/5 bg-surface px-6 py-4">
+      <div className="flex flex-wrap items-center gap-3 mx-3 mt-3 rounded-xl border border-line bg-surface px-4 py-3">
         <input type="search" placeholder="Search by number or title..." value={q} onChange={(e) => setQ(e.target.value)} className="w-64 rounded-lg border border-black/10 bg-background px-3 py-2 text-sm" />
         <select className="rounded-lg border border-black/10 bg-background px-3 py-2 text-sm" value={categoryId ?? ""} onChange={(e) => setCategoryId(e.target.value ? Number(e.target.value) : undefined)}>
           <option value="">All categories</option>
@@ -171,30 +173,30 @@ export function ExpensesPage() {
       ) : expenses.length === 0 ? (
         <p className="p-8 text-center text-sm text-muted">No expenses match the current filters.</p>
       ) : (
-        <div className="overflow-x-auto px-6 pb-6 pt-4">
+        <TableCard pagination={pg} hasTotals>
           <table className="w-full min-w-[900px] border-separate border-spacing-0 text-sm">
             <thead>
-              <tr className="text-left text-xs font-medium uppercase tracking-wide text-muted">
-                <th className="whitespace-nowrap border-b border-black/5 bg-background px-3 py-2">Number</th>
-                <th className="whitespace-nowrap border-b border-black/5 bg-background px-3 py-2">Title</th>
-                <th className="whitespace-nowrap border-b border-black/5 bg-background px-3 py-2">Date</th>
-                <th className="whitespace-nowrap border-b border-black/5 bg-background px-3 py-2">Category</th>
-                <th className="whitespace-nowrap border-b border-black/5 bg-background px-3 py-2">User</th>
-                <th className="whitespace-nowrap border-b border-black/5 bg-background px-3 py-2">Type</th>
-                <th className="whitespace-nowrap border-b border-black/5 bg-background px-3 py-2">Price</th>
-                <th className="whitespace-nowrap border-b border-black/5 bg-background px-3 py-2">Notes</th>
-                <th className="whitespace-nowrap border-b border-black/5 bg-background px-3 py-2">Actions</th>
+              <tr className="text-left text-xs font-semibold text-slate-600">
+                <th className="whitespace-nowrap border-b border-line bg-tablehead px-3 py-3">Number</th>
+                <th className="whitespace-nowrap border-b border-line bg-tablehead px-3 py-3">Title</th>
+                <th className="whitespace-nowrap border-b border-line bg-tablehead px-3 py-3">Date</th>
+                <th className="whitespace-nowrap border-b border-line bg-tablehead px-3 py-3">Category</th>
+                <th className="whitespace-nowrap border-b border-line bg-tablehead px-3 py-3">User</th>
+                <th className="whitespace-nowrap border-b border-line bg-tablehead px-3 py-3">Type</th>
+                <th className="whitespace-nowrap border-b border-line bg-tablehead px-3 py-3">Price</th>
+                <th className="whitespace-nowrap border-b border-line bg-tablehead px-3 py-3">Notes</th>
+                <th className="whitespace-nowrap border-b border-line bg-tablehead px-3 py-3">Actions</th>
               </tr>
             </thead>
             <tbody>
-              {expenses.map((e) => (
-                <tr key={e.id} className="hover:bg-background/60">
-                  <td className="border-b border-black/5 px-3 py-2 font-medium text-ink">{e.number}</td>
-                  <td className="border-b border-black/5 px-3 py-2 text-ink">{e.title}</td>
-                  <td className="num border-b border-black/5 px-3 py-2">{formatDDMMYYYY(e.expenseDate)}</td>
-                  <td className="border-b border-black/5 px-3 py-2 text-muted">{e.categoryName ?? "—"}</td>
-                  <td className="border-b border-black/5 px-3 py-2 text-muted">{e.userName ?? "—"}</td>
-                  <td className="border-b border-black/5 px-3 py-2">
+              {pg.pageItems.map((e) => (
+                <tr key={e.id} className="hover:bg-slate-50">
+                  <td className="border-b border-line px-3 py-2.5 font-medium text-ink">{e.number}</td>
+                  <td className="border-b border-line px-3 py-2.5 text-ink">{e.title}</td>
+                  <td className="num border-b border-line px-3 py-2.5">{formatDDMMYYYY(e.expenseDate)}</td>
+                  <td className="border-b border-line px-3 py-2.5 text-muted">{e.categoryName ?? "—"}</td>
+                  <td className="border-b border-line px-3 py-2.5 text-muted">{e.userName ?? "—"}</td>
+                  <td className="border-b border-line px-3 py-2.5">
                     {e.expenseType === "rentout" && e.rentoutId ? (
                       <button
                         type="button"
@@ -207,9 +209,9 @@ export function ExpensesPage() {
                       <span className="text-muted">Global</span>
                     )}
                   </td>
-                  <td className="num border-b border-black/5 px-3 py-2 font-medium">{formatCentsINR(e.amountCents)}</td>
-                  <td className="max-w-[200px] whitespace-normal border-b border-black/5 px-3 py-2 text-muted">{e.notes ?? "—"}</td>
-                  <td className="border-b border-black/5 px-3 py-2">
+                  <td className="num border-b border-line px-3 py-2.5 font-medium">{formatCentsINR(e.amountCents)}</td>
+                  <td className="max-w-[200px] whitespace-normal border-b border-line px-3 py-2.5 text-muted">{e.notes ?? "—"}</td>
+                  <td className="border-b border-line px-3 py-2.5">
                     <button type="button" onClick={() => deleteExpense.mutate(e.id)} className="text-xs font-medium text-coral hover:underline">
                       Delete
                     </button>
@@ -217,6 +219,7 @@ export function ExpensesPage() {
                 </tr>
               ))}
             </tbody>
+            {pg.showTotal ? (
             <tfoot>
               <tr className="text-sm font-semibold text-ink">
                 <td colSpan={6} className="border-t border-black/10 px-3 py-2 text-right text-xs uppercase tracking-wide text-muted">
@@ -226,8 +229,9 @@ export function ExpensesPage() {
                 <td colSpan={2} className="border-t border-black/10 px-3 py-2" />
               </tr>
             </tfoot>
+            ) : null}
           </table>
-        </div>
+        </TableCard>
       )}
 
       {showCreate ? <CreateExpenseModal onClose={() => setShowCreate(false)} /> : null}

@@ -141,26 +141,26 @@ export function AssetPickerAndLineItems({
           <div className="overflow-x-auto rounded-lg border border-black/5">
             <table className="w-full min-w-[700px] text-sm">
               <thead>
-                <tr className="text-left text-xs font-medium uppercase tracking-wide text-muted">
-                  <th className="border-b border-black/5 bg-background px-3 py-2">Asset</th>
-                  <th className="border-b border-black/5 bg-background px-3 py-2">Unit</th>
-                  <th className="border-b border-black/5 bg-background px-3 py-2">Qty</th>
-                  <th className="border-b border-black/5 bg-background px-3 py-2">Price</th>
-                  <th className="border-b border-black/5 bg-background px-3 py-2">Total price</th>
-                  <th className="border-b border-black/5 bg-background px-3 py-2">Deposit</th>
-                  <th className="border-b border-black/5 bg-background px-3 py-2" />
+                <tr className="text-left text-xs font-semibold text-slate-600">
+                  <th className="border-b border-line bg-tablehead px-3 py-3">Asset</th>
+                  <th className="border-b border-line bg-tablehead px-3 py-3">Unit</th>
+                  <th className="border-b border-line bg-tablehead px-3 py-3">Qty</th>
+                  <th className="border-b border-line bg-tablehead px-3 py-3">Price</th>
+                  <th className="border-b border-line bg-tablehead px-3 py-3">Total price</th>
+                  <th className="border-b border-line bg-tablehead px-3 py-3">Deposit</th>
+                  <th className="border-b border-line bg-tablehead px-3 py-3" />
                 </tr>
               </thead>
               <tbody>
                 {lineItems.map((li) => (
                   <tr key={li.id}>
-                    <td className="border-b border-black/5 px-3 py-2 font-medium text-ink">{li.assetName}</td>
-                    <td className="border-b border-black/5 px-3 py-2 text-muted">{li.unit ?? "—"}</td>
-                    <td className="num border-b border-black/5 px-3 py-2">{li.qty}</td>
-                    <td className="num border-b border-black/5 px-3 py-2">{formatCentsINR(li.assetPriceCents)}</td>
-                    <td className="num border-b border-black/5 px-3 py-2 font-medium">{formatCentsINR(li.totalPriceCents)}</td>
-                    <td className="num border-b border-black/5 px-3 py-2">{formatCentsINR(li.totalDepositCents)}</td>
-                    <td className="border-b border-black/5 px-3 py-2">
+                    <td className="border-b border-line px-3 py-2.5 font-medium text-ink">{li.assetName}</td>
+                    <td className="border-b border-line px-3 py-2.5 text-muted">{li.unit ?? "—"}</td>
+                    <td className="num border-b border-line px-3 py-2.5">{li.qty}</td>
+                    <td className="num border-b border-line px-3 py-2.5">{formatCentsINR(li.assetPriceCents)}</td>
+                    <td className="num border-b border-line px-3 py-2.5 font-medium">{formatCentsINR(li.totalPriceCents)}</td>
+                    <td className="num border-b border-line px-3 py-2.5">{formatCentsINR(li.totalDepositCents)}</td>
+                    <td className="border-b border-line px-3 py-2.5">
                       <button
                         type="button"
                         onClick={() => li.id && deleteLineItem.mutate(li.id)}

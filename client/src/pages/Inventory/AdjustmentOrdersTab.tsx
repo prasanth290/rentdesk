@@ -1,3 +1,4 @@
+import { TableCard, usePagination } from "../../components/table/TableCard.js";
 import { useState } from "react";
 import { formatDDMMYYYY, ADJUSTMENT_STATUS_COLORS } from "@aeoncare/shared";
 import type { AdjustmentSource, AdjustmentStatus } from "@aeoncare/shared";
@@ -179,11 +180,12 @@ export function AdjustmentOrdersTab({ branchId }: { branchId: number | undefined
   const [showCreate, setShowCreate] = useState(false);
 
   const { data: orders = [], isLoading } = useAdjustmentOrders({ branchId, source, q: q || undefined });
+  const pg = usePagination(orders);
   const deleteOrder = useDeleteAdjustmentOrder();
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-3 border-b border-black/5 bg-surface px-6 py-4">
+      <div className="flex flex-wrap items-center gap-3 mx-3 mt-3 rounded-xl border border-line bg-surface px-4 py-3">
         <input
           type="search"
           placeholder="Search by number or reason..."
@@ -217,35 +219,35 @@ export function AdjustmentOrdersTab({ branchId }: { branchId: number | undefined
       ) : orders.length === 0 ? (
         <p className="p-8 text-center text-sm text-muted">No adjustment orders match the current filters.</p>
       ) : (
-        <div className="overflow-x-auto px-6 pb-6 pt-4">
+        <TableCard pagination={pg}>
           <table className="w-full min-w-[900px] border-separate border-spacing-0 text-sm">
             <thead>
-              <tr className="text-left text-xs font-medium uppercase tracking-wide text-muted">
-                <th className="whitespace-nowrap border-b border-black/5 bg-background px-3 py-2">Number</th>
-                <th className="whitespace-nowrap border-b border-black/5 bg-background px-3 py-2">Source</th>
-                <th className="whitespace-nowrap border-b border-black/5 bg-background px-3 py-2">Date</th>
-                <th className="whitespace-nowrap border-b border-black/5 bg-background px-3 py-2">Branch</th>
-                <th className="whitespace-nowrap border-b border-black/5 bg-background px-3 py-2">Reason</th>
-                <th className="whitespace-nowrap border-b border-black/5 bg-background px-3 py-2">Items</th>
-                <th className="whitespace-nowrap border-b border-black/5 bg-background px-3 py-2">Status</th>
-                <th className="whitespace-nowrap border-b border-black/5 bg-background px-3 py-2">Actions</th>
+              <tr className="text-left text-xs font-semibold text-slate-600">
+                <th className="whitespace-nowrap border-b border-line bg-tablehead px-3 py-3">Number</th>
+                <th className="whitespace-nowrap border-b border-line bg-tablehead px-3 py-3">Source</th>
+                <th className="whitespace-nowrap border-b border-line bg-tablehead px-3 py-3">Date</th>
+                <th className="whitespace-nowrap border-b border-line bg-tablehead px-3 py-3">Branch</th>
+                <th className="whitespace-nowrap border-b border-line bg-tablehead px-3 py-3">Reason</th>
+                <th className="whitespace-nowrap border-b border-line bg-tablehead px-3 py-3">Items</th>
+                <th className="whitespace-nowrap border-b border-line bg-tablehead px-3 py-3">Status</th>
+                <th className="whitespace-nowrap border-b border-line bg-tablehead px-3 py-3">Actions</th>
               </tr>
             </thead>
             <tbody>
-              {orders.map((o) => (
-                <tr key={o.id} className="hover:bg-background/60">
-                  <td className="border-b border-black/5 px-3 py-2 font-medium text-ink">{o.id}</td>
-                  <td className="border-b border-black/5 px-3 py-2 text-muted">{SOURCE_LABEL[o.source]}</td>
-                  <td className="num border-b border-black/5 px-3 py-2">{formatDDMMYYYY(o.adjustmentDate)}</td>
-                  <td className="border-b border-black/5 px-3 py-2 text-muted">{o.branchName}</td>
-                  <td className="max-w-[220px] whitespace-normal border-b border-black/5 px-3 py-2 text-muted">{o.reason ?? "—"}</td>
-                  <td className="border-b border-black/5 px-3 py-2 text-muted">
+              {pg.pageItems.map((o) => (
+                <tr key={o.id} className="hover:bg-slate-50">
+                  <td className="border-b border-line px-3 py-2.5 font-medium text-ink">{o.id}</td>
+                  <td className="border-b border-line px-3 py-2.5 text-muted">{SOURCE_LABEL[o.source]}</td>
+                  <td className="num border-b border-line px-3 py-2.5">{formatDDMMYYYY(o.adjustmentDate)}</td>
+                  <td className="border-b border-line px-3 py-2.5 text-muted">{o.branchName}</td>
+                  <td className="max-w-[220px] whitespace-normal border-b border-line px-3 py-2.5 text-muted">{o.reason ?? "—"}</td>
+                  <td className="border-b border-line px-3 py-2.5 text-muted">
                     {o.items.map((i) => `${i.assetName} (${i.quantity > 0 ? "+" : ""}${i.quantity})`).join(", ")}
                   </td>
-                  <td className="border-b border-black/5 px-3 py-2">
+                  <td className="border-b border-line px-3 py-2.5">
                     <GenericStatusPill label={o.status} color={ADJUSTMENT_STATUS_COLORS[o.status as AdjustmentStatus]} />
                   </td>
-                  <td className="border-b border-black/5 px-3 py-2">
+                  <td className="border-b border-line px-3 py-2.5">
                     {o.status === "draft" ? (
                       <button
                         type="button"
@@ -262,7 +264,7 @@ export function AdjustmentOrdersTab({ branchId }: { branchId: number | undefined
               ))}
             </tbody>
           </table>
-        </div>
+        </TableCard>
       )}
 
       {showCreate ? <CreateAdjustmentModal branchId={branchId} onClose={() => setShowCreate(false)} /> : null}

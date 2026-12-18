@@ -1,5 +1,4 @@
-import { useState } from "react";
-import clsx from "clsx";
+import { Navigate, useParams } from "react-router-dom";
 import { Header } from "../../components/layout/Header.js";
 import { useBranch } from "../../state/branchStore.js";
 import { StockOverviewTab } from "./StockOverviewTab.js";
@@ -8,45 +7,27 @@ import { TransferOrdersTab } from "./TransferOrdersTab.js";
 import { PurchaseOrdersTab } from "./PurchaseOrdersTab.js";
 import { ReturnOrdersTab } from "./ReturnOrdersTab.js";
 
-const TABS = [
-  { key: "stock", label: "Stock Overview" },
-  { key: "adjustments", label: "Adjustment Orders" },
-  { key: "transfers", label: "Transfer Orders" },
-  { key: "purchases", label: "Purchase Orders" },
-  { key: "returns", label: "Return Orders" },
-] as const;
+const SECTIONS = {
+  stock: { title: "Stock Overview", subtitle: "Quantities on hand, rented and available per branch", Component: StockOverviewTab },
+  adjustments: { title: "Adjustment Orders", subtitle: "Stock corrections and initial stock", Component: AdjustmentOrdersTab },
+  transfers: { title: "Transfer Orders", subtitle: "Move stock between branches", Component: TransferOrdersTab },
+  purchases: { title: "Purchase Orders", subtitle: "Buy stock from suppliers", Component: PurchaseOrdersTab },
+  returns: { title: "Return Orders", subtitle: "Return stock to suppliers", Component: ReturnOrdersTab },
+} as const;
 
-type TabKey = (typeof TABS)[number]["key"];
+export type InventorySection = keyof typeof SECTIONS;
 
 export function InventoryPage() {
-  const [tab, setTab] = useState<TabKey>("stock");
+  const { section } = useParams<{ section: string }>();
   const { selectedBranchId } = useBranch();
+
+  if (!section || !(section in SECTIONS)) return <Navigate to="/inventory/stock" replace />;
+  const { title, subtitle, Component } = SECTIONS[section as InventorySection];
 
   return (
     <>
-      <Header title="Inventory" subtitle="Stock, adjustments, transfers, purchases and supplier returns" />
-
-      <div className="flex gap-1 border-b border-black/5 bg-surface px-6 pt-3">
-        {TABS.map((t) => (
-          <button
-            key={t.key}
-            type="button"
-            onClick={() => setTab(t.key)}
-            className={clsx(
-              "rounded-t-lg px-4 py-2 text-sm font-medium transition-colors",
-              tab === t.key ? "bg-background text-primary" : "text-muted hover:text-ink",
-            )}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-
-      {tab === "stock" ? <StockOverviewTab branchId={selectedBranchId} /> : null}
-      {tab === "adjustments" ? <AdjustmentOrdersTab branchId={selectedBranchId} /> : null}
-      {tab === "transfers" ? <TransferOrdersTab branchId={selectedBranchId} /> : null}
-      {tab === "purchases" ? <PurchaseOrdersTab branchId={selectedBranchId} /> : null}
-      {tab === "returns" ? <ReturnOrdersTab branchId={selectedBranchId} /> : null}
+      <Header title={title} subtitle={subtitle} />
+      <Component branchId={selectedBranchId} />
     </>
   );
 }

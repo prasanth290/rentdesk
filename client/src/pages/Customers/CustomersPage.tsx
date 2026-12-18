@@ -1,3 +1,4 @@
+import { TableCard, usePagination } from "../../components/table/TableCard.js";
 import { useState } from "react";
 import type { CustomerAddressDTO, CustomerDTO, CustomerType } from "@aeoncare/shared";
 import { CUSTOMER_TYPES } from "@aeoncare/shared";
@@ -277,13 +278,14 @@ export function CustomersPage() {
   const [deleting, setDeleting] = useState<CustomerDTO | null>(null);
 
   const { data: customers = [], isLoading } = useCustomers({ q: q || undefined, isActive });
+  const pg = usePagination(customers);
   const deleteCustomer = useDeleteCustomer();
 
   return (
     <>
       <Header title="Customers" subtitle="Everyone the business rents to" />
 
-      <div className="flex flex-wrap items-center gap-3 border-b border-black/5 bg-surface px-6 py-4">
+      <div className="flex flex-wrap items-center gap-3 mx-3 mt-3 rounded-xl border border-line bg-surface px-4 py-3">
         <input type="search" placeholder="Search by name, mobile or email..." value={q} onChange={(e) => setQ(e.target.value)} className="w-72 rounded-lg border border-black/10 bg-background px-3 py-2 text-sm" />
         <select
           className="rounded-lg border border-black/10 bg-background px-3 py-2 text-sm"
@@ -304,39 +306,39 @@ export function CustomersPage() {
       ) : customers.length === 0 ? (
         <p className="p-8 text-center text-sm text-muted">No customers match the current filters.</p>
       ) : (
-        <div className="overflow-x-auto px-6 pb-6 pt-4">
+        <TableCard pagination={pg}>
           <table className="w-full min-w-[900px] border-separate border-spacing-0 text-sm">
             <thead>
-              <tr className="text-left text-xs font-medium uppercase tracking-wide text-muted">
-                <th className="whitespace-nowrap border-b border-black/5 bg-background px-3 py-2">Name</th>
-                <th className="whitespace-nowrap border-b border-black/5 bg-background px-3 py-2">Mobile</th>
-                <th className="whitespace-nowrap border-b border-black/5 bg-background px-3 py-2">Email</th>
-                <th className="whitespace-nowrap border-b border-black/5 bg-background px-3 py-2">Type</th>
-                <th className="whitespace-nowrap border-b border-black/5 bg-background px-3 py-2">Category</th>
-                <th className="whitespace-nowrap border-b border-black/5 bg-background px-3 py-2">Total rentals</th>
-                <th className="whitespace-nowrap border-b border-black/5 bg-background px-3 py-2">Verified</th>
-                <th className="whitespace-nowrap border-b border-black/5 bg-background px-3 py-2">Active</th>
-                <th className="whitespace-nowrap border-b border-black/5 bg-background px-3 py-2">Actions</th>
+              <tr className="text-left text-xs font-semibold text-slate-600">
+                <th className="whitespace-nowrap border-b border-line bg-tablehead px-3 py-3">Name</th>
+                <th className="whitespace-nowrap border-b border-line bg-tablehead px-3 py-3">Mobile</th>
+                <th className="whitespace-nowrap border-b border-line bg-tablehead px-3 py-3">Email</th>
+                <th className="whitespace-nowrap border-b border-line bg-tablehead px-3 py-3">Type</th>
+                <th className="whitespace-nowrap border-b border-line bg-tablehead px-3 py-3">Category</th>
+                <th className="whitespace-nowrap border-b border-line bg-tablehead px-3 py-3">Total rentals</th>
+                <th className="whitespace-nowrap border-b border-line bg-tablehead px-3 py-3">Verified</th>
+                <th className="whitespace-nowrap border-b border-line bg-tablehead px-3 py-3">Active</th>
+                <th className="whitespace-nowrap border-b border-line bg-tablehead px-3 py-3">Actions</th>
               </tr>
             </thead>
             <tbody>
-              {customers.map((c) => (
-                <tr key={c.id} className="hover:bg-background/60">
-                  <td className="border-b border-black/5 px-3 py-2">
+              {pg.pageItems.map((c) => (
+                <tr key={c.id} className="hover:bg-slate-50">
+                  <td className="border-b border-line px-3 py-2.5">
                     <button type="button" onClick={() => setEditing(c)} className="font-medium text-primary hover:underline">
                       {c.name}
                     </button>
                   </td>
-                  <td className="border-b border-black/5 px-3 py-2 text-muted">{c.mobile ?? "—"}</td>
-                  <td className="border-b border-black/5 px-3 py-2 text-muted">{c.email ?? "—"}</td>
-                  <td className="border-b border-black/5 px-3 py-2">
+                  <td className="border-b border-line px-3 py-2.5 text-muted">{c.mobile ?? "—"}</td>
+                  <td className="border-b border-line px-3 py-2.5 text-muted">{c.email ?? "—"}</td>
+                  <td className="border-b border-line px-3 py-2.5">
                     <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">{c.customerType}</span>
                   </td>
-                  <td className="border-b border-black/5 px-3 py-2 text-muted">{c.customerCategoryName ?? "—"}</td>
-                  <td className="num border-b border-black/5 px-3 py-2">{c.totalRentals ?? 0}</td>
-                  <td className="border-b border-black/5 px-3 py-2">{c.verified ? <span className="text-sage">Yes</span> : <span className="text-muted">No</span>}</td>
-                  <td className="border-b border-black/5 px-3 py-2">{c.isActive ? <span className="text-sage">Yes</span> : <span className="text-coral">No</span>}</td>
-                  <td className="border-b border-black/5 px-3 py-2">
+                  <td className="border-b border-line px-3 py-2.5 text-muted">{c.customerCategoryName ?? "—"}</td>
+                  <td className="num border-b border-line px-3 py-2.5">{c.totalRentals ?? 0}</td>
+                  <td className="border-b border-line px-3 py-2.5">{c.verified ? <span className="text-sage">Yes</span> : <span className="text-muted">No</span>}</td>
+                  <td className="border-b border-line px-3 py-2.5">{c.isActive ? <span className="text-sage">Yes</span> : <span className="text-coral">No</span>}</td>
+                  <td className="border-b border-line px-3 py-2.5">
                     <div className="flex gap-3">
                       <button type="button" onClick={() => setEditing(c)} className="text-xs font-medium text-primary hover:underline">
                         Edit
@@ -350,7 +352,7 @@ export function CustomersPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </TableCard>
       )}
 
       {showCreate ? <CustomerFormModal customer={null} onClose={() => setShowCreate(false)} /> : null}

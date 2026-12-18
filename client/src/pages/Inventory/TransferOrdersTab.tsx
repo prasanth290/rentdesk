@@ -1,3 +1,4 @@
+import { TableCard, usePagination } from "../../components/table/TableCard.js";
 import { useState } from "react";
 import { formatDDMMYYYY, TRANSFER_STATUS_COLORS } from "@aeoncare/shared";
 import type { TransferOrderDTO, TransferStatus } from "@aeoncare/shared";
@@ -277,10 +278,11 @@ export function TransferOrdersTab({ branchId }: { branchId: number | undefined }
   const [editing, setEditing] = useState<TransferOrderDTO | null>(null);
 
   const { data: orders = [], isLoading } = useTransferOrders({ q: q || undefined });
+  const pg = usePagination(orders);
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-3 border-b border-black/5 bg-surface px-6 py-4">
+      <div className="flex flex-wrap items-center gap-3 mx-3 mt-3 rounded-xl border border-line bg-surface px-4 py-3">
         <input
           type="search"
           placeholder="Search by number or notes..."
@@ -302,35 +304,35 @@ export function TransferOrdersTab({ branchId }: { branchId: number | undefined }
       ) : orders.length === 0 ? (
         <p className="p-8 text-center text-sm text-muted">No transfer orders match the current filters.</p>
       ) : (
-        <div className="overflow-x-auto px-6 pb-6 pt-4">
+        <TableCard pagination={pg}>
           <table className="w-full min-w-[900px] border-separate border-spacing-0 text-sm">
             <thead>
-              <tr className="text-left text-xs font-medium uppercase tracking-wide text-muted">
-                <th className="whitespace-nowrap border-b border-black/5 bg-background px-3 py-2">Number</th>
-                <th className="whitespace-nowrap border-b border-black/5 bg-background px-3 py-2">From</th>
-                <th className="whitespace-nowrap border-b border-black/5 bg-background px-3 py-2">To</th>
-                <th className="whitespace-nowrap border-b border-black/5 bg-background px-3 py-2">Delivery date</th>
-                <th className="whitespace-nowrap border-b border-black/5 bg-background px-3 py-2">Receive date</th>
-                <th className="whitespace-nowrap border-b border-black/5 bg-background px-3 py-2">Items</th>
-                <th className="whitespace-nowrap border-b border-black/5 bg-background px-3 py-2">Status</th>
-                <th className="whitespace-nowrap border-b border-black/5 bg-background px-3 py-2">Actions</th>
+              <tr className="text-left text-xs font-semibold text-slate-600">
+                <th className="whitespace-nowrap border-b border-line bg-tablehead px-3 py-3">Number</th>
+                <th className="whitespace-nowrap border-b border-line bg-tablehead px-3 py-3">From</th>
+                <th className="whitespace-nowrap border-b border-line bg-tablehead px-3 py-3">To</th>
+                <th className="whitespace-nowrap border-b border-line bg-tablehead px-3 py-3">Delivery date</th>
+                <th className="whitespace-nowrap border-b border-line bg-tablehead px-3 py-3">Receive date</th>
+                <th className="whitespace-nowrap border-b border-line bg-tablehead px-3 py-3">Items</th>
+                <th className="whitespace-nowrap border-b border-line bg-tablehead px-3 py-3">Status</th>
+                <th className="whitespace-nowrap border-b border-line bg-tablehead px-3 py-3">Actions</th>
               </tr>
             </thead>
             <tbody>
-              {orders.map((o) => (
-                <tr key={o.id} className="hover:bg-background/60">
-                  <td className="border-b border-black/5 px-3 py-2 font-medium text-ink">{o.id}</td>
-                  <td className="border-b border-black/5 px-3 py-2 text-muted">{o.fromBranchName}</td>
-                  <td className="border-b border-black/5 px-3 py-2 text-muted">{o.toBranchName}</td>
-                  <td className="num border-b border-black/5 px-3 py-2">{o.deliveryDate ? formatDDMMYYYY(o.deliveryDate) : "—"}</td>
-                  <td className="num border-b border-black/5 px-3 py-2">{o.receiveDate ? formatDDMMYYYY(o.receiveDate) : "—"}</td>
-                  <td className="border-b border-black/5 px-3 py-2 text-muted">
+              {pg.pageItems.map((o) => (
+                <tr key={o.id} className="hover:bg-slate-50">
+                  <td className="border-b border-line px-3 py-2.5 font-medium text-ink">{o.id}</td>
+                  <td className="border-b border-line px-3 py-2.5 text-muted">{o.fromBranchName}</td>
+                  <td className="border-b border-line px-3 py-2.5 text-muted">{o.toBranchName}</td>
+                  <td className="num border-b border-line px-3 py-2.5">{o.deliveryDate ? formatDDMMYYYY(o.deliveryDate) : "—"}</td>
+                  <td className="num border-b border-line px-3 py-2.5">{o.receiveDate ? formatDDMMYYYY(o.receiveDate) : "—"}</td>
+                  <td className="border-b border-line px-3 py-2.5 text-muted">
                     {o.items.map((i) => `${i.assetName} (${i.deliveredQty}/${i.receivedQty} of ${i.transferQty})`).join(", ")}
                   </td>
-                  <td className="border-b border-black/5 px-3 py-2">
+                  <td className="border-b border-line px-3 py-2.5">
                     <GenericStatusPill label={o.status.replace(/_/g, " ")} color={TRANSFER_STATUS_COLORS[o.status as TransferStatus]} />
                   </td>
-                  <td className="border-b border-black/5 px-3 py-2">
+                  <td className="border-b border-line px-3 py-2.5">
                     {o.status !== "received" ? (
                       <button type="button" onClick={() => setEditing(o)} className="text-xs font-medium text-primary hover:underline">
                         Update qty
@@ -343,7 +345,7 @@ export function TransferOrdersTab({ branchId }: { branchId: number | undefined }
               ))}
             </tbody>
           </table>
-        </div>
+        </TableCard>
       )}
 
       {showCreate ? <CreateTransferModal branchId={branchId} onClose={() => setShowCreate(false)} /> : null}

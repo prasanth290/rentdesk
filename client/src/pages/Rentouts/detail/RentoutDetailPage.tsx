@@ -52,7 +52,7 @@ export function RentoutDetailPage({ basePath }: { basePath: "/rentouts" | "/quot
         subtitle={`${rentout.customerName} · ${formatDDMMYYYY(rentout.rentFrom)} – ${formatDDMMYYYY(rentout.rentTo)} (${duration}d) · Booked ${formatDDMMYYYY(rentout.bookingDate)}`}
       />
 
-      <div className="flex items-center gap-1 border-b border-black/5 bg-surface px-6 py-3">
+      <div className="flex items-center gap-1 mx-3 mt-3 rounded-xl border border-line bg-surface px-3 py-2">
         {TABS.map((t) => (
           <button
             key={t}
