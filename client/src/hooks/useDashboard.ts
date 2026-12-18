@@ -1,56 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
-import type { BookingStatus, DashboardSummaryDTO, FleetHealthDTO, RevenueTrendPointDTO } from "@aeoncare/shared";
 import { api, buildQuery } from "../lib/api.js";
-
-export function useDashboardSummary(branchId?: number) {
-  return useQuery({
-    queryKey: ["dashboard-summary", branchId],
-    queryFn: () => api.get<DashboardSummaryDTO>(`/dashboard/summary${buildQuery({ branchId })}`),
-  });
-}
-
-export interface RevenueTrendFilters {
-  branchId?: number;
-  from?: string;
-  to?: string;
-  view?: "day" | "week" | "month";
-  status?: BookingStatus;
-}
-
-export function useRevenueTrend(filters: RevenueTrendFilters) {
-  return useQuery({
-    queryKey: ["revenue-trend", filters],
-    queryFn: () => api.get<{ points: RevenueTrendPointDTO[]; totalRevenue: number }>(`/reports/revenue${buildQuery(filters)}`),
-  });
-}
-
-export function useFleetHealth(branchId?: number) {
-  return useQuery({
-    queryKey: ["fleet-health", branchId],
-    queryFn: () => api.get<FleetHealthDTO>(`/dashboard/fleet-health${buildQuery({ branchId })}`),
-  });
-}
-
-export function useRentoutStatusBreakdown(branchId?: number) {
-  return useQuery({
-    queryKey: ["rentout-status-breakdown", branchId],
-    queryFn: () =>
-      api.get<{ status: BookingStatus; count: number }[]>(`/reports/rentouts-by-status${buildQuery({ branchId })}`),
-  });
-}
-
-export interface ExpenseReportResult {
-  total: number;
-  byCategory: { category: string; amount: number }[];
-  byUser: { user: string; amount: number }[];
-}
-
-export function useExpenseReport(branchId?: number) {
-  return useQuery({
-    queryKey: ["expense-report", branchId],
-    queryFn: () => api.get<ExpenseReportResult>(`/reports/expenses${buildQuery({ branchId })}`),
-  });
-}
+import type {
+  DashboardOverviewDTO,
+  ExpenseSummaryDTO,
+  RentoutBreakdownDTO,
+  RentoutGroupBy,
+  RentRevenueReportDTO,
+  RevenuePeriod,
+  TransferReportDTO,
+} from "@aeoncare/shared";
 
 export interface CreditReportRow {
   user: string;
@@ -59,9 +17,52 @@ export interface CreditReportRow {
   balance: number;
 }
 
-export function useCreditReport() {
+/* ---------- Dashboard v2 ---------- */
+
+
+export interface DayRange {
+  from?: string;
+  to?: string;
+}
+
+export function useDashboardOverview(branchId: number | undefined, revenuePeriod: RevenuePeriod) {
   return useQuery({
-    queryKey: ["credit-report"],
-    queryFn: () => api.get<CreditReportRow[]>("/reports/credit"),
+    queryKey: ["dashboard-overview", branchId, revenuePeriod],
+    queryFn: () => api.get<DashboardOverviewDTO>(`/dashboard/overview${buildQuery({ branchId, revenuePeriod })}`),
+  });
+}
+
+export function useRentRevenue(f: DayRange & { branchId?: number; status?: string }) {
+  return useQuery({
+    queryKey: ["dashboard-rent-revenue", f],
+    queryFn: () => api.get<RentRevenueReportDTO>(`/dashboard/rent-revenue${buildQuery(f)}`),
+  });
+}
+
+export function useRentoutBreakdown(f: DayRange & { branchId?: number; customerId?: number; groupBy: RentoutGroupBy }) {
+  return useQuery({
+    queryKey: ["dashboard-rentout-breakdown", f],
+    queryFn: () => api.get<RentoutBreakdownDTO>(`/dashboard/rentout-breakdown${buildQuery(f)}`),
+  });
+}
+
+export function useTransferReport(f: DayRange & { branchId?: number }) {
+  return useQuery({
+    queryKey: ["dashboard-transfers", f],
+    queryFn: () => api.get<TransferReportDTO>(`/dashboard/transfers${buildQuery(f)}`),
+  });
+}
+
+export function useExpenseSummary(f: DayRange & { categoryIds?: string }) {
+  return useQuery({
+    queryKey: ["dashboard-expenses", f],
+    queryFn: () => api.get<ExpenseSummaryDTO>(`/dashboard/expenses${buildQuery(f)}`),
+  });
+}
+
+export function useCreditReportFor(userId?: number) {
+  return useQuery({
+    queryKey: ["credit-report", userId],
+    queryFn: () => api.get<CreditReportRow[]>(`/reports/credit${buildQuery({ userId })}`),
   });
 }

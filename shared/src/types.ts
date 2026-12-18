@@ -602,3 +602,74 @@ export interface ExpenseDTO {
   rentoutId: string | null;
   bills: ExpenseBillDTO[];
 }
+
+// ---------------------------------------------------------------------------
+// Dashboard (v2) — amounts are rupees, dates are YYYY-MM-DD
+// ---------------------------------------------------------------------------
+
+export const REVENUE_PERIODS = ["today", "week", "month", "year", "all"] as const;
+export type RevenuePeriod = (typeof REVENUE_PERIODS)[number];
+
+export interface DashboardOverviewDTO {
+  rentouts: { total: number; deliveryToday: number; receiveToday: number };
+  quotations: number;
+  customers: number;
+  revenue: { period: RevenuePeriod; amount: number };
+  stock: { available: number; total: number };
+  assets: number;
+}
+
+export interface RentRevenuePointDTO {
+  date: string;
+  revenue: number;
+  balance: number;
+}
+
+export interface RentRevenueReportDTO {
+  points: RentRevenuePointDTO[];
+  totalRevenue: number;
+  totalBalance: number;
+  totalBilled: number;
+}
+
+export const RENTOUT_GROUP_BY = ["status", "createdBy", "assignedTo"] as const;
+export type RentoutGroupBy = (typeof RENTOUT_GROUP_BY)[number];
+
+export interface CountSliceDTO {
+  label: string;
+  count: number;
+}
+
+export interface RentoutBreakdownDTO {
+  groupBy: RentoutGroupBy;
+  total: number;
+  slices: CountSliceDTO[];
+}
+
+export const TRANSFER_STAND_BY = ["status", "route", "sender", "receiver"] as const;
+export type TransferStandBy = (typeof TRANSFER_STAND_BY)[number];
+
+export interface TransferReportDTO {
+  open: number;
+  inTransit: number;
+  awaitingDelivery: number;
+  completed: number;
+  total: number;
+  overTime: { date: string; count: number }[];
+  standings: Record<TransferStandBy, CountSliceDTO[]>;
+}
+
+export interface AmountSliceDTO {
+  label: string;
+  amount: number;
+}
+
+export interface ExpenseSummaryDTO {
+  totalSpent: number;
+  previousTotal: number;
+  entries: number;
+  averagePerEntry: number;
+  overTime: { date: string; amount: number }[];
+  byCategory: AmountSliceDTO[];
+  byPerson: AmountSliceDTO[];
+}

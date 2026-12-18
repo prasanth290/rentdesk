@@ -9,7 +9,7 @@ import type {
 
 export const STATUS_COLORS: Record<BookingStatus, string> = {
   Draft: "#8C8577",
-  Upcoming: "#0F5D52",
+  Upcoming: "#2F55D4",
   Ongoing: "#E2A33D",
   Delivered: "#3D72C4",
   "Partially delivered": "#2E8B8B",
