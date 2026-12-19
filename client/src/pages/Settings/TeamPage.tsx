@@ -32,12 +32,14 @@ function useTeamMutation<T, R = unknown>(fn: (v: T) => Promise<R>) {
 }
 
 /** Shows an invite link to copy and send (email delivery comes with the email integration). */
-function InviteLinkBox({ link, name }: { link: string; name: string }) {
+function InviteLinkBox({ link, name, emailSent }: { link: string; name: string; emailSent?: boolean }) {
   const [copied, setCopied] = useState(false);
   return (
     <div className="rounded-lg border border-[#7DD3A8] bg-[#F0FBF5] p-3">
       <p className="text-sm font-semibold text-ink">Invite link for {name}</p>
-      <p className="mt-0.5 text-xs text-muted">Send this to them (WhatsApp or email). It works once and expires in 7 days.</p>
+      <p className="mt-0.5 text-xs text-muted">
+        {emailSent ? "We've emailed them this link. You can also send it by WhatsApp." : "Send this to them (WhatsApp or email)."} It works once and expires in 7 days.
+      </p>
       <div className="mt-2 flex gap-2">
         <input readOnly value={link} onFocus={(e) => e.target.select()} aria-label="Invite link" className="h-9 min-w-0 flex-1 rounded-md border border-line bg-white px-2 font-mono text-xs" />
         <button
@@ -62,14 +64,16 @@ function AddMemberModal({ onClose }: { onClose: () => void }) {
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<Role>(roles.includes("staff") ? "staff" : roles[0]);
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<{ link: string | null; name: string } | null>(null);
-  const add = useTeamMutation((v: { name: string; email: string; role: Role }) => api.post<{ member: TeamMemberDTO; inviteLink: string | null }>("/team", v));
+  const [result, setResult] = useState<{ link: string | null; name: string; emailSent: boolean } | null>(null);
+  const add = useTeamMutation((v: { name: string; email: string; role: Role }) =>
+    api.post<{ member: TeamMemberDTO; inviteLink: string | null; emailSent?: boolean }>("/team", v),
+  );
 
   async function save() {
     setError(null);
     try {
       const r = await add.mutateAsync({ name: name.trim(), email: email.trim(), role });
-      setResult({ link: r.inviteLink, name: r.member.name });
+      setResult({ link: r.inviteLink, name: r.member.name, emailSent: !!r.emailSent });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not add");
     }
@@ -80,7 +84,7 @@ function AddMemberModal({ onClose }: { onClose: () => void }) {
       {result ? (
         <div className="flex flex-col gap-4 pt-2">
           {result.link ? (
-            <InviteLinkBox link={result.link} name={result.name} />
+            <InviteLinkBox link={result.link} name={result.name} emailSent={result.emailSent} />
           ) : (
             <p className="text-sm text-ink">{result.name} was added without a login. You can assign rentals and tasks to them, and invite them later.</p>
           )}
@@ -128,11 +132,11 @@ function AddMemberModal({ onClose }: { onClose: () => void }) {
   );
 }
 
-function MemberRow({ m, onInvite }: { m: TeamMemberDTO; onInvite: (link: string, name: string) => void }) {
+function MemberRow({ m, onInvite }: { m: TeamMemberDTO; onInvite: (link: string, name: string, emailSent: boolean) => void }) {
   const { me } = useAuth();
   const canManage = !m.isYou && assignableRoles(me!.user.role).includes(m.role);
   const update = useTeamMutation((v: { role?: Role; active?: boolean }) => api.patch(`/team/${m.id}`, v));
-  const invite = useTeamMutation((v: { email?: string }) => api.post<{ inviteLink: string }>(`/team/${m.id}/invite`, v));
+  const invite = useTeamMutation((v: { email?: string }) => api.post<{ inviteLink: string; emailSent?: boolean }>(`/team/${m.id}/invite`, v));
   const [error, setError] = useState<string | null>(null);
 
   async function run(p: Promise<unknown>) {
@@ -151,7 +155,7 @@ function MemberRow({ m, onInvite }: { m: TeamMemberDTO; onInvite: (link: string,
     if (!email && !m.email) return setAskEmail(true);
     await run(
       invite.mutateAsync({ email: email ?? m.email ?? undefined }).then((r) => {
-        onInvite(r.inviteLink, m.name);
+        onInvite(r.inviteLink, m.name, !!r.emailSent);
         setAskEmail(false); // only on success, so an error stays visible in the dialog
       }),
     );
@@ -233,7 +237,7 @@ function MemberRow({ m, onInvite }: { m: TeamMemberDTO; onInvite: (link: string,
 export function TeamPage() {
   const { data: team = [], isLoading } = useTeam();
   const [adding, setAdding] = useState(false);
-  const [lastInvite, setLastInvite] = useState<{ link: string; name: string } | null>(null);
+  const [lastInvite, setLastInvite] = useState<{ link: string; name: string; emailSent: boolean } | null>(null);
 
   return (
     <div className="mx-3 mt-3 pb-6">
@@ -254,7 +258,7 @@ export function TeamPage() {
 
       {lastInvite ? (
         <div className="mt-3">
-          <InviteLinkBox link={lastInvite.link} name={lastInvite.name} />
+          <InviteLinkBox link={lastInvite.link} name={lastInvite.name} emailSent={lastInvite.emailSent} />
         </div>
       ) : null}
 
@@ -273,7 +277,7 @@ export function TeamPage() {
             </thead>
             <tbody>
               {team.map((m) => (
-                <MemberRow key={m.id} m={m} onInvite={(link, name) => setLastInvite({ link, name })} />
+                <MemberRow key={m.id} m={m} onInvite={(link, name, emailSent) => setLastInvite({ link, name, emailSent })} />
               ))}
             </tbody>
           </table>

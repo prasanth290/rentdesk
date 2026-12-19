@@ -1,29 +1,12 @@
 import { Router, type NextFunction, type Request, type Response } from "express";
-import multer from "multer";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { PAYMENT_MODES } from "@aeoncare/shared";
 import { assignDriver, completeHandover, getJob, listAssignees, listJobs } from "../services/driver.service.js";
-import { HttpError } from "../lib/httpError.js";
+import { storeFile, uploader } from "../lib/storage.js";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 /** Signature and door photos. Images only, phone-camera sized. */
-const upload = multer({
-  storage: multer.diskStorage({
-    destination: path.join(__dirname, "..", "..", "uploads"),
-    filename: (_req, file, cb) => {
-      const ext = (path.extname(file.originalname) || ".jpg").toLowerCase();
-      cb(null, `${Date.now()}-${Math.round(Math.random() * 1e9)}${ext}`);
-    },
-  }),
-  limits: { fileSize: 10 * 1024 * 1024, files: 7 },
-  fileFilter: (_req, file, cb) => {
-    if (file.mimetype.startsWith("image/")) cb(null, true);
-    else cb(new HttpError(400, "Only photos can be attached"));
-  },
-});
+const upload = uploader({ kind: "image", maxMB: 10, maxFiles: 7 });
 
 const listQuery = z.object({
   date: z.string().optional(),
@@ -55,8 +38,8 @@ function handover(kind: "delivery" | "pickup") {
       kind,
       ...body,
       collectMode: body.collectMode || undefined,
-      signatureUrl: signature ? `/uploads/${signature.filename}` : null,
-      photoUrls: photos.map((f) => `/uploads/${f.filename}`),
+      signatureUrl: signature ? await storeFile(signature, "signatures") : null,
+      photoUrls: await Promise.all(photos.map((f) => storeFile(f, "deliveries"))),
     });
     res.status(201).json(job);
   });

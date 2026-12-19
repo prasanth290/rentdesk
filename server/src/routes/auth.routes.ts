@@ -6,6 +6,7 @@ import { HttpError } from "../lib/httpError.js";
 import { hashPassword, hashToken, newToken, verifyPassword } from "../lib/password.js";
 import { runAsSystem, runAsTenant } from "../lib/tenant.js";
 import { endSession, loadAuth, startSession } from "../middleware/auth.js";
+import { sendPasswordResetEmail, sendWelcomeEmail } from "../lib/mailer.js";
 
 const router = Router();
 
@@ -35,12 +36,8 @@ function failRate(key: string) {
 const rateKey = (req: Request, who: string) => `${req.ip}|${who}`;
 
 /** Where one-time links point. Set APP_URL in production. */
-const appUrl = () => (process.env.APP_URL ?? "http://localhost:5173").replace(/\/$/, "");
+export const appUrl = () => (process.env.APP_URL ?? "http://localhost:5173").replace(/\/$/, "");
 
-/** Until an email service is connected (phase 7), links are written to the server log. */
-function deliverLink(kind: string, to: string, link: string) {
-  console.log(`[auth] ${kind} link for ${to}: ${link}`);
-}
 
 export async function issueToken(userId: number, type: "invite" | "reset" | "setup", days: number) {
   const token = newToken();
@@ -76,6 +73,10 @@ async function me(userId: number): Promise<MeDTO> {
         slug: org.slug,
         industry: org.industry,
         logoUrl: org.logoUrl,
+        address: org.address,
+        phone: org.phone,
+        email: org.email,
+        gstNumber: org.gstNumber,
         plan: org.plan,
         trialEndsAt: org.trialEndsAt ? org.trialEndsAt.toISOString() : null,
       },
@@ -139,6 +140,7 @@ router.post("/signup", async (req, res, next) => {
     });
 
     await startSession(req, res, user.id);
+    void sendWelcomeEmail(input.email, { name: input.name, businessName: input.businessName, trialDays: 14, link: appUrl() });
     res.status(201).json(await me(user.id));
   } catch (err) {
     next(err);
@@ -210,7 +212,8 @@ router.post("/forgot-password", async (req, res, next) => {
     const user = await runAsSystem(() => prisma.user.findUnique({ where: { email: input.email } }));
     if (user?.active && user.passwordHash) {
       const token = await issueToken(user.id, "reset", 1);
-      deliverLink("Password reset", input.email, `${appUrl()}/reset-password/${token}`);
+      // Not awaited: the reply must take the same time whether or not the account exists.
+      void sendPasswordResetEmail(input.email, { name: user.name, link: `${appUrl()}/reset-password/${token}` });
     }
     // Same answer either way, so this can't be used to discover which emails have accounts.
     res.json({ ok: true });

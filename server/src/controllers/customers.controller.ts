@@ -1,4 +1,5 @@
 import type { Request, Response, NextFunction } from "express";
+import { storeFile } from "../lib/storage.js";
 import {
   listCustomers,
   getCustomer,
@@ -58,7 +59,7 @@ export async function uploadImage(req: Request, res: Response, next: NextFunctio
   try {
     const file = req.file;
     if (!file) return res.status(400).json({ error: "No file uploaded" });
-    const url = `/uploads/${file.filename}`;
+    const url = await storeFile(file, "customers");
     const customer = await updateCustomer(Number(req.params.id), { customerImageUrl: url });
     res.status(201).json(customer);
   } catch (err) {
@@ -70,7 +71,7 @@ export async function uploadSignature(req: Request, res: Response, next: NextFun
   try {
     const file = req.file;
     if (!file) return res.status(400).json({ error: "No file uploaded" });
-    const url = `/uploads/${file.filename}`;
+    const url = await storeFile(file, "signatures");
     const customer = await updateCustomer(Number(req.params.id), { signatureUrl: url });
     res.status(201).json(customer);
   } catch (err) {
@@ -82,7 +83,7 @@ export async function uploadDocument(req: Request, res: Response, next: NextFunc
   try {
     const file = req.file;
     if (!file) return res.status(400).json({ error: "No file uploaded" });
-    const url = `/uploads/${file.filename}`;
+    const url = await storeFile(file, "documents");
     const label = typeof req.body?.label === "string" ? req.body.label : null;
     res.status(201).json(await addCustomerDocument(Number(req.params.id), url, label));
   } catch (err) {

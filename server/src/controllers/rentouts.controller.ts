@@ -1,4 +1,5 @@
 import type { Request, Response, NextFunction } from "express";
+import { storeFile } from "../lib/storage.js";
 import {
   listRentouts,
   getRentoutById,
@@ -190,7 +191,7 @@ export async function uploadDocument(req: Request, res: Response, next: NextFunc
   try {
     const file = req.file;
     if (!file) return res.status(400).json({ error: "No file uploaded" });
-    res.status(201).json(await addDocument(req.params.id, `/uploads/${file.filename}`, file.originalname));
+    res.status(201).json(await addDocument(req.params.id, await storeFile(file, "documents"), file.originalname));
   } catch (err) {
     next(err);
   }

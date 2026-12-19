@@ -1,0 +1,119 @@
+import nodemailer, { type Transporter } from "nodemailer";
+import { PRODUCT } from "@aeoncare/shared";
+
+/**
+ * Outgoing email through SMTP (Gmail by default).
+ *
+ * Settings (server/.env):
+ *   SMTP_USER  the Gmail address that sends (e.g. hello.rentdesk@gmail.com)
+ *   SMTP_PASS  a Gmail *app password* (Google Account → Security → 2-Step Verification → App passwords)
+ *   SMTP_HOST / SMTP_PORT  optional, default smtp.gmail.com:465
+ *   MAIL_FROM  optional display sender, default "<product name> <SMTP_USER>"
+ *
+ * Without SMTP_USER/SMTP_PASS nothing is sent: the message is written to the server log instead,
+ * so local development keeps working.
+ */
+
+let transporter: Transporter | null | undefined;
+
+function getTransport(): Transporter | null {
+  if (transporter !== undefined) return transporter;
+  const user = process.env.SMTP_USER;
+  const pass = process.env.SMTP_PASS;
+  if (!user || !pass) return (transporter = null);
+  const port = Number(process.env.SMTP_PORT ?? 465);
+  transporter = nodemailer.createTransport({
+    host: process.env.SMTP_HOST ?? "smtp.gmail.com",
+    port,
+    secure: port === 465,
+    auth: { user, pass },
+  });
+  return transporter;
+}
+
+export function emailConfigured(): boolean {
+  return getTransport() !== null;
+}
+
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
+/** A plain, mobile-friendly email with one button. */
+function layout(o: { heading: string; lines: string[]; button: { label: string; url: string }; footer: string }) {
+  const text = [o.heading, "", ...o.lines, "", `${o.button.label}: ${o.button.url}`, "", o.footer].join("\n");
+  const html = `<!doctype html><html><body style="margin:0;background:#EEF2F7;font-family:Segoe UI,Roboto,Arial,sans-serif;color:#1F2A37">
+<table width="100%" cellpadding="0" cellspacing="0" style="padding:24px 12px"><tr><td align="center">
+<table width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#fff;border-radius:12px;overflow:hidden">
+<tr><td style="background:#13305A;color:#fff;padding:16px 24px;font-weight:700;font-size:16px">${esc(PRODUCT.name)}</td></tr>
+<tr><td style="padding:24px">
+<h1 style="margin:0 0 12px;font-size:20px">${esc(o.heading)}</h1>
+${o.lines.map((l) => `<p style="margin:0 0 12px;font-size:14px;line-height:1.5">${esc(l)}</p>`).join("")}
+<p style="margin:20px 0"><a href="${esc(o.button.url)}" style="background:#1E4882;color:#fff;text-decoration:none;padding:11px 20px;border-radius:8px;font-weight:600;font-size:14px;display:inline-block">${esc(o.button.label)}</a></p>
+<p style="margin:0;font-size:12px;color:#6B7280;line-height:1.5">If the button doesn't work, copy this link into your browser:<br><span style="word-break:break-all">${esc(o.button.url)}</span></p>
+</td></tr>
+<tr><td style="padding:14px 24px;border-top:1px solid #E3E8EF;font-size:12px;color:#6B7280">${esc(o.footer)}</td></tr>
+</table></td></tr></table></body></html>`;
+  return { text, html };
+}
+
+async function send(to: string, subject: string, body: { text: string; html: string }, logLabel: string, link: string): Promise<boolean> {
+  const t = getTransport();
+  if (!t) {
+    console.log(`[mail] (email not configured) ${logLabel} for ${to}: ${link}`);
+    return false;
+  }
+  try {
+    const from = process.env.MAIL_FROM ?? `"${PRODUCT.name}" <${process.env.SMTP_USER}>`;
+    await t.sendMail({ from, to, subject, text: body.text, html: body.html });
+    console.log(`[mail] ${logLabel} sent to ${to}`);
+    return true;
+  } catch (err) {
+    // Never break the request because email failed; the link is still shown in the app where possible.
+    console.error(`[mail] could not send ${logLabel} to ${to}: ${(err as Error).message}`);
+    return false;
+  }
+}
+
+export function sendInviteEmail(to: string, o: { name: string; businessName: string; invitedBy: string; role: string; link: string }) {
+  return send(
+    to,
+    `${o.invitedBy} invited you to ${o.businessName} on ${PRODUCT.name}`,
+    layout({
+      heading: `Join ${o.businessName}`,
+      lines: [`Hi ${o.name},`, `${o.invitedBy} has added you to ${o.businessName} on ${PRODUCT.name} as ${o.role}.`, "Set your password to get started. This link works for 7 days."],
+      button: { label: "Accept invite", url: o.link },
+      footer: "If you weren't expecting this, you can ignore this email.",
+    }),
+    "Invite",
+    o.link,
+  );
+}
+
+export function sendPasswordResetEmail(to: string, o: { name: string; link: string }) {
+  return send(
+    to,
+    `Reset your ${PRODUCT.name} password`,
+    layout({
+      heading: "Reset your password",
+      lines: [`Hi ${o.name},`, "Someone (hopefully you) asked to reset your password. This link works for 24 hours and can be used once."],
+      button: { label: "Choose a new password", url: o.link },
+      footer: "If you didn't ask for this, ignore this email; your password stays the same.",
+    }),
+    "Password reset",
+    o.link,
+  );
+}
+
+export function sendWelcomeEmail(to: string, o: { name: string; businessName: string; trialDays: number; link: string }) {
+  return send(
+    to,
+    `Welcome to ${PRODUCT.name}`,
+    layout({
+      heading: `Welcome, ${o.name}`,
+      lines: [`${o.businessName} is set up on ${PRODUCT.name}. Your free trial runs for ${o.trialDays} days.`, "Next steps: add your assets, invite your team and create your first rentout."],
+      button: { label: `Open ${PRODUCT.name}`, url: o.link },
+      footer: "Reply to this email if you need help getting started.",
+    }),
+    "Welcome",
+    o.link,
+  );
+}

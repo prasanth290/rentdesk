@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { OrgLogo } from "../OrgLogo.js";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import clsx from "clsx";
 import { PRODUCT, ROLE_LABEL, type Permission } from "@aeoncare/shared";
@@ -160,9 +161,7 @@ export function Sidebar({ collapsed, onToggleCollapsed }: { collapsed: boolean; 
     >
       {/* brand + utilities */}
       <div className={clsx("flex items-center gap-2 px-3 pb-2 pt-3", collapsed && "flex-col")}>
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-xs font-bold text-white" title={me?.organization.name}>
-          {initials(me?.organization.name ?? PRODUCT.name)}
-        </div>
+        <OrgLogo name={me?.organization.name ?? PRODUCT.name} logoUrl={me?.organization.logoUrl} size={32} />
         {!collapsed && (
           <span className="min-w-0 flex-1 leading-tight">
             <span className="block truncate text-sm font-bold text-primary">{me?.organization.name}</span>

@@ -31,6 +31,7 @@ export const ROLE_DESCRIPTION: Record<Role, string> = {
 };
 
 export const PERMISSIONS = [
+  "office.view", // read the office app's data (everyone except drivers, who only see their own jobs)
   "rentals.edit", // create/edit rentouts, quotations, tasks
   "rentals.cancel", // cancel / refund flows
   "payments.record",
@@ -52,8 +53,8 @@ const ALL = [...PERMISSIONS];
 export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   owner: ALL,
   admin: ALL.filter((p) => p !== "org.manage"),
-  manager: ["deliveries.handle", "rentals.edit", "rentals.cancel", "payments.record", "customers.edit", "assets.edit", "inventory.edit", "expenses.view", "expenses.edit", "reports.view"],
-  staff: ["deliveries.handle", "rentals.edit", "payments.record", "customers.edit"],
+  manager: ["office.view", "deliveries.handle", "rentals.edit", "rentals.cancel", "payments.record", "customers.edit", "assets.edit", "inventory.edit", "expenses.view", "expenses.edit", "reports.view"],
+  staff: ["office.view", "deliveries.handle", "rentals.edit", "payments.record", "customers.edit"],
   driver: ["deliveries.handle", "payments.record"],
 };
 
@@ -82,7 +83,19 @@ export const PASSWORD_MIN = 8;
 
 export interface MeDTO {
   user: { id: number; name: string; email: string; role: Role };
-  organization: { id: number; name: string; slug: string; industry: string; logoUrl: string | null; plan: string; trialEndsAt: string | null };
+  organization: {
+    id: number;
+    name: string;
+    slug: string;
+    industry: string;
+    logoUrl: string | null;
+    address: string | null;
+    phone: string | null;
+    email: string | null;
+    gstNumber: string | null;
+    plan: string;
+    trialEndsAt: string | null;
+  };
   permissions: Permission[];
 }
 

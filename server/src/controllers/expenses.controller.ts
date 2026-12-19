@@ -1,4 +1,5 @@
 import type { Request, Response, NextFunction } from "express";
+import { storeFile } from "../lib/storage.js";
 import { listExpenses, getExpense, createExpense, updateExpense, deleteExpense, addExpenseBill } from "../services/expenses.service.js";
 import { expenseInputSchema, expenseQuerySchema, expenseUpdateSchema } from "../schemas/expense.schema.js";
 
@@ -50,7 +51,7 @@ export async function uploadBill(req: Request, res: Response, next: NextFunction
   try {
     const file = req.file;
     if (!file) return res.status(400).json({ error: "No file uploaded" });
-    res.status(201).json(await addExpenseBill(Number(req.params.id), `/uploads/${file.filename}`, file.originalname));
+    res.status(201).json(await addExpenseBill(Number(req.params.id), await storeFile(file, "expenses"), file.originalname));
   } catch (err) {
     next(err);
   }

@@ -1,10 +1,11 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { INDUSTRIES, PASSWORD_MIN, ROLE_LABEL } from "@aeoncare/shared";
 import { FloatInput, FloatSelect, btn } from "../../components/form/Float.js";
 import { api } from "../../lib/api.js";
 import { ME_KEY, useAuth } from "../../state/authStore.js";
+import { OrgLogo } from "../../components/OrgLogo.js";
 
 function Card({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
   return (
@@ -23,6 +24,10 @@ export function BusinessProfilePage() {
   const org = me!.organization;
   const [name, setName] = useState(org.name);
   const [industry, setIndustry] = useState(org.industry);
+  const [details, setDetails] = useState({ address: org.address ?? "", phone: org.phone ?? "", email: org.email ?? "", gstNumber: org.gstNumber ?? "" });
+  const [logoMsg, setLogoMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [logoBusy, setLogoBusy] = useState(false);
+  const logoInput = useRef<HTMLInputElement>(null);
   const [orgMsg, setOrgMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pw, setPw] = useState({ currentPassword: "", newPassword: "" });
   const [pwMsg, setPwMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -32,11 +37,37 @@ export function BusinessProfilePage() {
     e.preventDefault();
     setOrgMsg(null);
     try {
-      await api.patch("/org", { name, industry });
+      await api.patch("/org", { name, industry, ...details });
       await qc.invalidateQueries({ queryKey: ME_KEY });
       setOrgMsg({ ok: true, text: "Saved" });
     } catch (err) {
       setOrgMsg({ ok: false, text: err instanceof Error ? err.message : "Could not save" });
+    }
+  }
+
+  async function uploadLogo(file: File | undefined) {
+    if (!file) return;
+    setLogoMsg(null);
+    if (file.size > 2 * 1024 * 1024) return setLogoMsg({ ok: false, text: "Logo must be under 2 MB" });
+    setLogoBusy(true);
+    try {
+      await api.upload("/org/logo", file, "logo");
+      await qc.invalidateQueries({ queryKey: ME_KEY });
+      setLogoMsg({ ok: true, text: "Logo updated" });
+    } catch (err) {
+      setLogoMsg({ ok: false, text: err instanceof Error ? err.message : "Could not upload the logo" });
+    } finally {
+      setLogoBusy(false);
+    }
+  }
+
+  async function removeLogo() {
+    setLogoMsg(null);
+    try {
+      await api.delete("/org/logo");
+      await qc.invalidateQueries({ queryKey: ME_KEY });
+    } catch (err) {
+      setLogoMsg({ ok: false, text: err instanceof Error ? err.message : "Could not remove the logo" });
     }
   }
 
@@ -74,6 +105,22 @@ export function BusinessProfilePage() {
               </option>
             ))}
           </FloatSelect>
+          <FloatInput
+            label="Address (for receipts)"
+            className="sm:col-span-2"
+            value={details.address}
+            disabled={!editable}
+            onChange={(e) => setDetails({ ...details, address: e.target.value })}
+          />
+          <FloatInput label="Phone" inputMode="tel" value={details.phone} disabled={!editable} onChange={(e) => setDetails({ ...details, phone: e.target.value })} />
+          <FloatInput label="Email" type="email" value={details.email} disabled={!editable} onChange={(e) => setDetails({ ...details, email: e.target.value })} />
+          <FloatInput
+            label="GSTIN (optional)"
+            value={details.gstNumber}
+            disabled={!editable}
+            maxLength={15}
+            onChange={(e) => setDetails({ ...details, gstNumber: e.target.value.toUpperCase() })}
+          />
           <p className="text-xs text-muted sm:col-span-2">
             Plan: <strong className="capitalize text-ink">{org.plan}</strong>
             {org.trialEndsAt ? ` · trial ends ${new Date(org.trialEndsAt).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })}` : ""}
@@ -87,6 +134,36 @@ export function BusinessProfilePage() {
             </div>
           ) : null}
         </form>
+      </Card>
+
+      <Card title="Logo" subtitle={editable ? "PNG or JPG, square works best, up to 2 MB. Shown in the menu and on receipts." : "Shown in the menu and on receipts."}>
+        <div className="flex items-center gap-4">
+          <OrgLogo name={org.name} logoUrl={org.logoUrl} size={64} className="ring-1 ring-line" />
+          {editable ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="button" disabled={logoBusy} onClick={() => logoInput.current?.click()} className={btn.outline}>
+                {logoBusy ? "Uploading…" : org.logoUrl ? "Change logo" : "Upload logo"}
+              </button>
+              {org.logoUrl ? (
+                <button type="button" onClick={() => void removeLogo()} className="text-sm font-medium text-coral hover:underline">
+                  Remove
+                </button>
+              ) : null}
+              <input
+                ref={logoInput}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                className="hidden"
+                data-testid="logo-input"
+                onChange={(e) => {
+                  void uploadLogo(e.target.files?.[0]);
+                  e.target.value = "";
+                }}
+              />
+              {logoMsg ? <span className={logoMsg.ok ? "text-sm text-[#1F8A3A]" : "text-sm text-coral"}>{logoMsg.text}</span> : null}
+            </div>
+          ) : null}
+        </div>
       </Card>
 
       <Card title="Your account" subtitle={`${me!.user.name} · ${me!.user.email} · ${ROLE_LABEL[me!.user.role]}`}>

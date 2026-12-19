@@ -95,7 +95,7 @@ export function requireAuth(req: Request, res: Response, next: NextFunction) {
 
 /**
  * Which permission each write needs. First match wins; any other write needs `rentals.edit`.
- * Reads are open to every signed-in member except the few listed with method GET.
+ * Reads need office.view (everyone but drivers), apart from the few listed with method GET.
  */
 const RULES: { methods: string; path: RegExp; permission: Permission | null }[] = [
   // Reads that are not for everyone
@@ -103,7 +103,9 @@ const RULES: { methods: string; path: RegExp; permission: Permission | null }[] 
   { methods: "GET", path: /^\/api\/expenses(\/|$)/, permission: "expenses.view" },
   { methods: "GET", path: /^\/api\/team(\/|$)/, permission: "team.manage" },
   { methods: "GET", path: /^\/api\/settings\/users(\/|$)/, permission: "team.manage" },
-  { methods: "GET", path: /./, permission: null },
+  { methods: "GET", path: /^\/api\/driver(\/|$)/, permission: "deliveries.handle" },
+  { methods: "GET", path: /^\/api\/branches(\/|$)/, permission: null }, // names only; the shell needs them
+  { methods: "GET", path: /./, permission: "office.view" }, // drivers can't read office data
   // Writes
   { methods: "POST", path: /^\/api\/notifications\//, permission: null },
   { methods: "PATCH", path: /^\/api\/notifications\//, permission: null },

@@ -1,4 +1,5 @@
 import type { Request, Response, NextFunction } from "express";
+import { storeFile } from "../lib/storage.js";
 import { prisma } from "../lib/prisma.js";
 import { assetInclude, getOutByAssetForRange, listAvailableAssets, toAssetDTO } from "../services/assets.service.js";
 import { assetInputSchema, assetQuerySchema, availableAssetsQuerySchema } from "../schemas/asset.schema.js";
@@ -164,8 +165,9 @@ export async function uploadImage(req: Request, res: Response, next: NextFunctio
     if (!file) return res.status(400).json({ error: "No file uploaded" });
 
     const count = await prisma.assetImage.count({ where: { assetId } });
+    const url = await storeFile(file, "assets");
     const image = await prisma.assetImage.create({
-      data: { assetId, url: `/uploads/${file.filename}`, sortOrder: count },
+      data: { assetId, url, sortOrder: count },
     });
     res.status(201).json(image);
   } catch (err) {

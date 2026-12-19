@@ -19,6 +19,11 @@ model Organization {
   slug        String    @unique
   industry    String    @default("general")
   logoUrl     String?
+  /// Shown on receipts and documents.
+  address     String?
+  phone       String?
+  email       String?
+  gstNumber   String?
   plan        String    @default("trial")
   trialEndsAt DateTime?
   createdAt   DateTime  @default(now())

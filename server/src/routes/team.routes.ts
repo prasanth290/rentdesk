@@ -1,12 +1,13 @@
 import { Router } from "express";
+import { storeFile, uploader } from "../lib/storage.js";
 import { z } from "zod";
-import { assignableRoles, INDUSTRIES, ROLES, type Role, type TeamMemberDTO } from "@aeoncare/shared";
+import { assignableRoles, INDUSTRIES, ROLE_LABEL, ROLES, type Role, type TeamMemberDTO } from "@aeoncare/shared";
 import { prisma } from "../lib/prisma.js";
 import { HttpError } from "../lib/httpError.js";
 import { runAsSystem } from "../lib/tenant.js";
-import { issueToken } from "./auth.routes.js";
+import { appUrl, issueToken } from "./auth.routes.js";
+import { emailConfigured, sendInviteEmail } from "../lib/mailer.js";
 
-const appUrl = () => (process.env.APP_URL ?? "http://localhost:5173").replace(/\/$/, "");
 
 // ---------------------------------------------------------------------------
 // /api/team — members of the signed-in user's organisation (team.manage)
@@ -47,9 +48,17 @@ async function emailTaken(address: string, exceptUserId?: number) {
   return !!u && u.id !== exceptUserId;
 }
 
-async function inviteLink(userId: number) {
+/** New invite link for a member, also emailed to them when email is set up. */
+async function inviteLink(userId: number, invitedBy: { name: string; organizationId: number }) {
   const token = await issueToken(userId, "invite", 7);
-  return `${appUrl()}/invite/${token}`;
+  const link = `${appUrl()}/invite/${token}`;
+  const [user, org] = await runAsSystem(() =>
+    Promise.all([prisma.user.findUnique({ where: { id: userId } }), prisma.organization.findUnique({ where: { id: invitedBy.organizationId } })]),
+  );
+  if (user?.email && org) {
+    void sendInviteEmail(user.email, { name: user.name, businessName: org.name, invitedBy: invitedBy.name, role: ROLE_LABEL[user.role as Role] ?? user.role, link });
+  }
+  return link;
 }
 
 teamRouter.get("/", async (req, res, next) => {
@@ -68,8 +77,8 @@ teamRouter.post("/", async (req, res, next) => {
     const address = input.email || null;
     if (address && (await emailTaken(address))) throw new HttpError(409, "This email already has an account");
     const user = await prisma.user.create({ data: { name: input.name, role: input.role, email: address } });
-    const link = address ? await inviteLink(user.id) : null;
-    res.status(201).json({ member: (await toDTO([user.id], req.auth!.userId))[0], inviteLink: link });
+    const link = address ? await inviteLink(user.id, req.auth!) : null;
+    res.status(201).json({ member: (await toDTO([user.id], req.auth!.userId))[0], inviteLink: link, emailSent: !!link && emailConfigured() });
   } catch (err) {
     next(err);
   }
@@ -89,7 +98,7 @@ teamRouter.post("/:id/invite", async (req, res, next) => {
     if (!address) throw new HttpError(400, "Enter an email address for the invite");
     if (await emailTaken(address, user.id)) throw new HttpError(409, "This email already has an account");
     if (address !== user.email) await prisma.user.update({ where: { id }, data: { email: address } });
-    res.json({ member: (await toDTO([id], req.auth!.userId))[0], inviteLink: await inviteLink(id) });
+    res.json({ member: (await toDTO([id], req.auth!.userId))[0], inviteLink: await inviteLink(id, req.auth!), emailSent: emailConfigured() });
   } catch (err) {
     next(err);
   }
@@ -132,16 +141,55 @@ teamRouter.patch("/:id", async (req, res, next) => {
 // ---------------------------------------------------------------------------
 export const orgRouter = Router();
 
+/** Optional text: trimmed, and an empty box clears the value. */
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .nullable()
+    .optional()
+    .transform((v) => (v === undefined ? undefined : v ? v : null));
+
 orgRouter.patch("/", async (req, res, next) => {
   try {
     const input = z
       .object({
         name: z.string().trim().min(2, "Enter the business name").max(100).optional(),
         industry: z.enum(INDUSTRIES.map((i) => i.id) as [string, ...string[]]).optional(),
+        address: optionalText(300),
+        phone: optionalText(30),
+        email: optionalText(200).refine((v) => !v || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), "Enter a valid email address"),
+        gstNumber: optionalText(15)
+          .transform((v) => (v ? v.toUpperCase() : v))
+          .refine((v) => !v || /^[0-9]{2}[A-Z0-9]{10}[0-9A-Z]{3}$/.test(v), "GSTIN should be 15 characters, e.g. 33ABCDE1234F1Z5"),
       })
       .parse(req.body);
     const org = await runAsSystem(() => prisma.organization.update({ where: { id: req.auth!.organizationId }, data: input }));
     res.json(org);
+  } catch (err) {
+    next(err);
+  }
+});
+
+const logoUpload = uploader({ kind: "image", maxMB: 2 });
+
+/** Business logo, shown in the sidebar and on receipts. */
+orgRouter.post("/logo", logoUpload.single("logo"), async (req, res, next) => {
+  try {
+    if (!req.file) throw new HttpError(400, "Choose an image for the logo");
+    const logoUrl = await storeFile(req.file, "branding");
+    const org = await runAsSystem(() => prisma.organization.update({ where: { id: req.auth!.organizationId }, data: { logoUrl } }));
+    res.status(201).json({ logoUrl: org.logoUrl });
+  } catch (err) {
+    next(err);
+  }
+});
+
+orgRouter.delete("/logo", async (req, res, next) => {
+  try {
+    await runAsSystem(() => prisma.organization.update({ where: { id: req.auth!.organizationId }, data: { logoUrl: null } }));
+    res.status(204).end();
   } catch (err) {
     next(err);
   }

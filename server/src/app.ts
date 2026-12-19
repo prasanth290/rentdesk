@@ -1,11 +1,10 @@
 import express from "express";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { errorHandler } from "./middleware/errorHandler.js";
 import { authorize, requireAuth } from "./middleware/auth.js";
 import authRouter from "./routes/auth.routes.js";
 import { orgRouter, teamRouter } from "./routes/team.routes.js";
 import driverRouter from "./routes/driver.routes.js";
+import { filesRouter } from "./lib/storage.js";
 import branchesRouter from "./routes/branches.routes.js";
 import categoriesRouter from "./routes/categories.routes.js";
 import brandsRouter from "./routes/brands.routes.js";
@@ -29,7 +28,6 @@ import expenseCategoriesRouter from "./routes/expenseCategories.routes.js";
 import tasksRouter from "./routes/tasks.routes.js";
 import lookupsRouter from "./routes/lookups.routes.js";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export const app = express();
 
@@ -42,7 +40,8 @@ app.use("/api/auth", authRouter);
 
 // Everything below needs a signed-in user and runs as that user's organisation.
 app.use("/api", requireAuth, authorize);
-app.use("/uploads", requireAuth, express.static(path.join(__dirname, "..", "uploads")));
+// Uploaded files: only members of the business that owns them (see lib/storage.ts).
+app.use("/files", requireAuth, filesRouter);
 
 app.use("/api/branches", branchesRouter);
 app.use("/api/categories", categoriesRouter);

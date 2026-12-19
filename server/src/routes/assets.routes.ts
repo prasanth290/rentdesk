@@ -1,7 +1,5 @@
 import { Router } from "express";
-import multer from "multer";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { uploader } from "../lib/storage.js";
 import {
   listAssets,
   listAvailable,
@@ -13,16 +11,7 @@ import {
   deleteImage,
 } from "../controllers/assets.controller.js";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const upload = multer({
-  storage: multer.diskStorage({
-    destination: path.join(__dirname, "..", "..", "uploads"),
-    filename: (_req, file, cb) => {
-      const ext = path.extname(file.originalname);
-      cb(null, `${Date.now()}-${Math.round(Math.random() * 1e9)}${ext}`);
-    },
-  }),
-});
+const upload = uploader({ kind: "image", maxMB: 10 });
 
 const router = Router();
 

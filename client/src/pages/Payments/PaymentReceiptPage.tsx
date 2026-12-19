@@ -5,10 +5,13 @@ import { formatCentsINR, formatDDMMYYYY, type PaymentDTO } from "@aeoncare/share
 import { api } from "../../lib/api.js";
 import { useRentout } from "../../hooks/useRentouts.js";
 import { MODE_LABEL, PURPOSE_LABEL } from "./PaymentsPage.js";
+import { useAuth } from "../../state/authStore.js";
+import { OrgLogo } from "../../components/OrgLogo.js";
 
 /** Printable receipt for one payment, opened in its own tab without the app chrome. */
 export function PaymentReceiptPage() {
   const { paymentId } = useParams();
+  const org = useAuth().me?.organization;
   const { data: payment, error } = useQuery({
     queryKey: ["payment", paymentId],
     queryFn: () => api.get<PaymentDTO>(`/payments/${paymentId}`),
@@ -45,11 +48,14 @@ export function PaymentReceiptPage() {
       </div>
       <article className="mx-auto max-w-2xl rounded-xl border border-line bg-surface p-10 print:rounded-none print:border-0 print:p-0">
         <header className="flex items-start justify-between border-b-2 border-primary pb-5">
-          <div className="flex items-center gap-3">
-            <span className="flex h-11 w-11 items-center justify-center rounded-lg bg-primary text-base font-bold text-white">AC</span>
-            <div>
-              <p className="text-lg font-bold text-ink">AeonCare</p>
-              <p className="text-xs text-muted">{rentout.branchName ?? ""}</p>
+          <div className="flex items-start gap-3">
+            <OrgLogo name={org?.name ?? ""} logoUrl={org?.logoUrl} size={48} />
+            <div className="text-xs leading-relaxed text-muted">
+              <p className="text-lg font-bold leading-tight text-ink">{org?.name}</p>
+              {rentout.branchName ? <p>{rentout.branchName}</p> : null}
+              {org?.address ? <p className="max-w-xs">{org.address}</p> : null}
+              {org?.phone || org?.email ? <p>{[org?.phone, org?.email].filter(Boolean).join(" · ")}</p> : null}
+              {org?.gstNumber ? <p>GSTIN {org.gstNumber}</p> : null}
             </div>
           </div>
           <div className="text-right">
