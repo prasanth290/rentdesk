@@ -1,3 +1,4 @@
+import { appUrl } from "./appUrl.js";
 import nodemailer, { type Transporter } from "nodemailer";
 import { PRODUCT } from "@aeoncare/shared";
 
@@ -130,7 +131,7 @@ const longDate = (d: Date) => d.toLocaleDateString("en-IN", { day: "numeric", mo
 
 /** Subscription emails. The button always opens Settings → Billing. */
 export function sendBillingEmail(to: string, m: BillingMail) {
-  const link = `${(process.env.APP_URL ?? "http://localhost:5173").replace(/\/$/, "")}/settings/billing`;
+  const link = `${appUrl()}/settings/billing`;
   const button = { label: "Open billing", url: link };
   const footer = `You're receiving this because you own a ${PRODUCT.name} account.`;
   switch (m.kind) {

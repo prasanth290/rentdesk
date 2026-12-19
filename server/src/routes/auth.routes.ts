@@ -17,27 +17,33 @@ const name = z.string().trim().min(1, "Enter your name").max(100);
 
 // ---------------------------------------------------------------------------
 // Brute-force protection: a few attempts per IP+email, then a cool-down.
-// In-memory is fine for a single server; move to Redis when running several.
+// Counted in the database (RateLimit) so it works across several server copies.
 // ---------------------------------------------------------------------------
-const attempts = new Map<string, { count: number; until: number }>();
 const MAX_ATTEMPTS = 8;
 const WINDOW_MS = 15 * 60 * 1000;
 
-function checkRate(key: string) {
-  const a = attempts.get(key);
-  if (a && a.until > Date.now() && a.count >= MAX_ATTEMPTS) {
+async function checkRate(key: string) {
+  const a = await runAsSystem(() => prisma.rateLimit.findUnique({ where: { key } }));
+  if (a && a.resetAt.getTime() > Date.now() && a.count >= MAX_ATTEMPTS) {
     throw new HttpError(429, "Too many attempts. Wait 15 minutes and try again.");
   }
 }
-function failRate(key: string) {
-  const a = attempts.get(key);
-  if (!a || a.until < Date.now()) attempts.set(key, { count: 1, until: Date.now() + WINDOW_MS });
-  else a.count += 1;
+async function failRate(key: string) {
+  const resetAt = new Date(Date.now() + WINDOW_MS);
+  // One atomic statement: start a new window if the old one ran out, else count up.
+  await runAsSystem(
+    () => prisma.$executeRaw`
+      INSERT INTO "RateLimit" ("key", "count", "resetAt") VALUES (${key}, 1, ${resetAt})
+      ON CONFLICT ("key") DO UPDATE SET
+        "count"   = CASE WHEN "RateLimit"."resetAt" < now() THEN 1 ELSE "RateLimit"."count" + 1 END,
+        "resetAt" = CASE WHEN "RateLimit"."resetAt" < now() THEN EXCLUDED."resetAt" ELSE "RateLimit"."resetAt" END`,
+  );
 }
+const clearRate = (key: string) => runAsSystem(() => prisma.rateLimit.deleteMany({ where: { key } }));
 const rateKey = (req: Request, who: string) => `${req.ip}|${who}`;
 
-/** Where one-time links point. Set APP_URL in production. */
-export const appUrl = () => (process.env.APP_URL ?? "http://localhost:5173").replace(/\/$/, "");
+export { appUrl } from "../lib/appUrl.js";
+import { appUrl } from "../lib/appUrl.js";
 
 
 export async function issueToken(userId: number, type: "invite" | "reset" | "setup", days: number) {
@@ -120,8 +126,8 @@ const signupSchema = z.object({
 router.post("/signup", async (req, res, next) => {
   try {
     const input = signupSchema.parse(req.body);
-    checkRate(rateKey(req, "signup"));
-    failRate(rateKey(req, "signup")); // counts every signup from one IP, not just failures
+    await checkRate(rateKey(req, "signup"));
+    await failRate(rateKey(req, "signup")); // counts every signup from one IP, not just failures
     if (await emailTaken(input.email)) throw new HttpError(409, "An account with this email already exists. Sign in instead.");
 
     const org = await runAsSystem(async () => {
@@ -154,14 +160,14 @@ router.post("/login", async (req, res, next) => {
   try {
     const input = z.object({ email, password: z.string().min(1, "Enter your password").max(200) }).parse(req.body);
     const key = rateKey(req, input.email);
-    checkRate(key);
+    await checkRate(key);
     const user = await runAsSystem(() => prisma.user.findUnique({ where: { email: input.email } }));
     const ok = await verifyPassword(input.password, user?.passwordHash);
     if (!user || !ok || !user.active) {
-      failRate(key);
+      await failRate(key);
       throw new HttpError(401, user && ok && !user.active ? "This account has been deactivated. Ask your business owner." : "Wrong email or password");
     }
-    attempts.delete(key);
+    await clearRate(key);
     await startSession(req, res, user.id);
     res.json(await me(user.id));
   } catch (err) {
@@ -210,8 +216,8 @@ router.post("/forgot-password", async (req, res, next) => {
   try {
     const input = z.object({ email }).parse(req.body);
     const key = rateKey(req, `forgot|${input.email}`);
-    checkRate(key);
-    failRate(key);
+    await checkRate(key);
+    await failRate(key);
     const user = await runAsSystem(() => prisma.user.findUnique({ where: { email: input.email } }));
     if (user?.active && user.passwordHash) {
       const token = await issueToken(user.id, "reset", 1);

@@ -5,17 +5,20 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/index.ts",
-    "build": "tsc -p tsconfig.json",
+    "build": "node ../scripts/build.mjs server",
     "start": "node dist/index.js",
     "migrate": "prisma migrate dev",
     "seed": "tsx prisma/seed.ts",
-    "studio": "prisma studio"
+    "studio": "prisma studio",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
   },
   "dependencies": {
     "@aeoncare/shared": "*",
+    "@aws-sdk/client-s3": "^3.1194.0",
+    "@aws-sdk/s3-request-presigner": "^3.1194.0",
     "@prisma/client": "^5.20.0",
     "cors": "^2.8.5",
     "express": "^4.21.1",

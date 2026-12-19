@@ -1,3 +1,4 @@
+import { shrinkForm, shrinkImage } from "./shrinkImage.js";
 const BASE = "/api";
 
 /** Fired when the server says the session is gone; the auth store listens and shows the login page. */
@@ -38,14 +39,14 @@ export const api = {
     const form = new FormData();
     // Text fields first so multer has them in req.body when it handles the file.
     for (const [k, v] of Object.entries(extra ?? {})) form.append(k, v);
-    form.append(fieldName, file);
+    form.append(fieldName, await shrinkImage(file));
     const res = await fetch(`${BASE}${path}`, { method: "POST", body: form });
     if (!res.ok) await fail(res, "Upload failed", path);
     return res.json() as Promise<T>;
   },
   /** POST a prepared multipart form (several files plus text fields). */
   form: async <T>(path: string, form: FormData): Promise<T> => {
-    const res = await fetch(`${BASE}${path}`, { method: "POST", body: form });
+    const res = await fetch(`${BASE}${path}`, { method: "POST", body: await shrinkForm(form) });
     if (!res.ok) await fail(res, "Upload failed", path);
     return res.json() as Promise<T>;
   },

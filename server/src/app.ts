@@ -29,18 +29,29 @@ import expensesRouter from "./routes/expenses.routes.js";
 import expenseCategoriesRouter from "./routes/expenseCategories.routes.js";
 import tasksRouter from "./routes/tasks.routes.js";
 import lookupsRouter from "./routes/lookups.routes.js";
+import { cronRouter } from "./routes/cron.routes.js";
 
 
 export const app = express();
 
 // The client is served from the same origin (Vite proxy in dev), so no cross-origin access is needed.
 app.set("trust proxy", 1);
+app.disable("x-powered-by");
+// Security headers for every server response (the web pages get the same from the host's config).
+app.use((_req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  if (process.env.NODE_ENV === "production") res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  next();
+});
 // Razorpay webhook: public, verified by signature over the raw body, so it comes before JSON parsing.
 app.use("/api/billing/webhook", billingWebhook);
 app.use(express.json({ limit: "1mb" }));
 
 app.get("/api/health", (_req, res) => res.json({ ok: true }));
 app.use("/api/auth", authRouter);
+app.use("/api/cron", cronRouter);
 
 // Everything below needs a signed-in user and runs as that user's organisation.
 app.use("/api", requireAuth, authorize, enforceAccess);

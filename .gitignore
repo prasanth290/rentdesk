@@ -13,3 +13,6 @@ server/uploads/*
 
 # Screen recordings used as design references
 *.mp4
+
+# Build output
+.vercel/

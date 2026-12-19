@@ -4,7 +4,9 @@ datasource db {
 }
 
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
+  // native = this computer; rhel-openssl-3.0.x = Vercel / AWS Lambda (Amazon Linux 2023)
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
 }
 
 // ---------------------------------------------------------------------------
@@ -819,4 +821,14 @@ model PlatformSetting {
   key       String   @id
   value     String
   updatedAt DateTime @updatedAt
+}
+
+/// Sign-in / signup / password-reset attempt counters. Kept in the database so the limit
+/// holds when the server runs as several copies (Vercel functions, AWS instances).
+model RateLimit {
+  key     String   @id
+  count   Int      @default(0)
+  resetAt DateTime
+
+  @@index([resetAt])
 }
