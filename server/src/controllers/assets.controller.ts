@@ -13,8 +13,8 @@ export async function listAssets(req: Request, res: Response, next: NextFunction
         ...(query.search
           ? {
               OR: [
-                { name: { contains: query.search } },
-                { barcode: { contains: query.search } },
+                { name: { contains: query.search, mode: "insensitive" } },
+                { barcode: { contains: query.search, mode: "insensitive" } },
               ],
             }
           : {}),

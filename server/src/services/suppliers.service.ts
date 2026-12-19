@@ -4,7 +4,7 @@ import type { SupplierDTO } from "@aeoncare/shared";
 
 export async function listSuppliers(q?: string): Promise<SupplierDTO[]> {
   const suppliers = await prisma.supplier.findMany({
-    where: q ? { name: { contains: q } } : undefined,
+    where: q ? { name: { contains: q, mode: "insensitive" } } : undefined,
     orderBy: { name: "asc" },
   });
   return suppliers;

@@ -42,9 +42,9 @@ export async function listPayments(filters: PaymentListFilters): Promise<Payment
       ...(filters.q
         ? {
             OR: [
-              { rentoutId: { contains: filters.q } },
-              { referenceNumber: { contains: filters.q } },
-              { notes: { contains: filters.q } },
+              { rentoutId: { contains: filters.q, mode: "insensitive" } },
+              { referenceNumber: { contains: filters.q, mode: "insensitive" } },
+              { notes: { contains: filters.q, mode: "insensitive" } },
             ],
           }
         : {}),

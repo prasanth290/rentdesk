@@ -152,10 +152,10 @@ export async function listRentouts(filters: RentoutListFilters): Promise<Rentout
       ...(filters.q
         ? {
             OR: [
-              { id: { contains: filters.q } },
-              { customer: { name: { contains: filters.q } } },
-              { customer: { mobile: { contains: filters.q } } },
-              ...(filters.searchOnAssets ? [{ lineItems: { some: { asset: { name: { contains: filters.q } } } } }] : []),
+              { id: { contains: filters.q, mode: "insensitive" as const } },
+              { customer: { name: { contains: filters.q, mode: "insensitive" as const } } },
+              { customer: { mobile: { contains: filters.q, mode: "insensitive" as const } } },
+              ...(filters.searchOnAssets ? [{ lineItems: { some: { asset: { name: { contains: filters.q, mode: "insensitive" as const } } } } }] : []),
             ],
           }
         : {}),

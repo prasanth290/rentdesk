@@ -73,7 +73,7 @@ export async function listTransferOrders(filters: TransferOrderListFilters): Pro
       ...(filters.fromBranchId ? { fromBranchId: filters.fromBranchId } : {}),
       ...(filters.toBranchId ? { toBranchId: filters.toBranchId } : {}),
       ...(filters.status ? { status: filters.status } : {}),
-      ...(filters.q ? { OR: [{ id: { contains: filters.q } }, { notes: { contains: filters.q } }] } : {}),
+      ...(filters.q ? { OR: [{ id: { contains: filters.q, mode: "insensitive" } }, { notes: { contains: filters.q, mode: "insensitive" } }] } : {}),
     },
     ...transferWithRelations,
     orderBy: { createdAt: "desc" },

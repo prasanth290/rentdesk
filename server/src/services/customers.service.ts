@@ -70,7 +70,7 @@ export async function listCustomers(filters: CustomerListFilters): Promise<Custo
   const customers = await prisma.customer.findMany({
     where: {
       ...(filters.q
-        ? { OR: [{ name: { contains: filters.q } }, { mobile: { contains: filters.q } }, { email: { contains: filters.q } }] }
+        ? { OR: [{ name: { contains: filters.q, mode: "insensitive" } }, { mobile: { contains: filters.q, mode: "insensitive" } }, { email: { contains: filters.q, mode: "insensitive" } }] }
         : {}),
       ...(filters.isActive !== undefined ? { isActive: filters.isActive } : {}),
       ...(filters.customerType ? { customerType: filters.customerType } : {}),

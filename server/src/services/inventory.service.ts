@@ -20,7 +20,7 @@ export async function getStockOverview(filters: StockOverviewFilters): Promise<S
       asset: {
         noInventoryTracking: false,
         ...(filters.categoryId ? { categoryId: filters.categoryId } : {}),
-        ...(filters.q ? { name: { contains: filters.q } } : {}),
+        ...(filters.q ? { name: { contains: filters.q, mode: "insensitive" } } : {}),
       },
     },
     include: { asset: { include: { category: true } }, branch: true },

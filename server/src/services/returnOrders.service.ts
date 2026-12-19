@@ -54,7 +54,7 @@ export async function listReturnOrders(filters: ReturnOrderListFilters): Promise
       ...(filters.supplierId ? { supplierId: filters.supplierId } : {}),
       ...(filters.purchaseOrderId ? { purchaseOrderId: filters.purchaseOrderId } : {}),
       ...(filters.status ? { status: filters.status } : {}),
-      ...(filters.q ? { OR: [{ id: { contains: filters.q } }, { reason: { contains: filters.q } }] } : {}),
+      ...(filters.q ? { OR: [{ id: { contains: filters.q, mode: "insensitive" } }, { reason: { contains: filters.q, mode: "insensitive" } }] } : {}),
     },
     ...returnOrderWithRelations,
     orderBy: { createdAt: "desc" },

@@ -117,7 +117,7 @@ export async function listAdjustmentOrders(filters: AdjustmentOrderListFilters):
       ...(filters.source ? { source: filters.source } : {}),
       ...(filters.status ? { status: filters.status } : {}),
       ...(filters.q
-        ? { OR: [{ id: { contains: filters.q } }, { reason: { contains: filters.q } }, { notes: { contains: filters.q } }] }
+        ? { OR: [{ id: { contains: filters.q, mode: "insensitive" } }, { reason: { contains: filters.q, mode: "insensitive" } }, { notes: { contains: filters.q, mode: "insensitive" } }] }
         : {}),
     },
     ...adjustmentWithRelations,

@@ -43,7 +43,7 @@ export async function listExpenses(filters: ExpenseListFilters): Promise<Expense
       ...(filters.categoryId ? { categoryId: filters.categoryId } : {}),
       ...(filters.userId ? { userId: filters.userId } : {}),
       ...(filters.rentoutId ? { rentoutId: filters.rentoutId } : {}),
-      ...(filters.q ? { OR: [{ number: { contains: filters.q } }, { title: { contains: filters.q } }] } : {}),
+      ...(filters.q ? { OR: [{ number: { contains: filters.q, mode: "insensitive" } }, { title: { contains: filters.q, mode: "insensitive" } }] } : {}),
     },
     ...expenseWithRelations,
     orderBy: { expenseDate: "desc" },

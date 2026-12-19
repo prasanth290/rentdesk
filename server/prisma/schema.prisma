@@ -1,5 +1,5 @@
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
@@ -54,7 +54,7 @@ model AuthToken {
 // Money convention: every monetary amount is an Int column counting paise
 // (1/100 INR), suffixed `Cents`. Percentages (GST %, percent-type discounts)
 // are Int columns counting basis points (1/100 of a percent — 1800 = 18.00%),
-// suffixed `BasisPoints`. SQLite has no Decimal support in Prisma, so integer
+// suffixed `BasisPoints`. (Chosen when the app ran on SQLite, which had no Decimal; kept: integer
 // fixed-point arithmetic is used everywhere instead of floats. See
 // shared/src/money.ts for the canonical conversion/formula helpers.
 // ---------------------------------------------------------------------------

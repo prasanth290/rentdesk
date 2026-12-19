@@ -90,7 +90,7 @@ export async function listPurchaseOrders(filters: PurchaseOrderListFilters): Pro
       ...(filters.supplierId ? { supplierId: filters.supplierId } : {}),
       ...(filters.status ? { status: filters.status } : {}),
       ...(filters.paymentStatus ? { paymentStatus: filters.paymentStatus } : {}),
-      ...(filters.q ? { OR: [{ id: { contains: filters.q } }, { notes: { contains: filters.q } }] } : {}),
+      ...(filters.q ? { OR: [{ id: { contains: filters.q, mode: "insensitive" } }, { notes: { contains: filters.q, mode: "insensitive" } }] } : {}),
     },
     ...purchaseOrderWithRelations,
     orderBy: { createdAt: "desc" },

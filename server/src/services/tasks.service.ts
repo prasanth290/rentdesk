@@ -58,7 +58,7 @@ export async function listTasks(f: TaskFilters): Promise<TaskDTO[]> {
             },
           }
         : {}),
-      ...(f.q ? { AND: [{ OR: [{ title: { contains: f.q } }, { description: { contains: f.q } }, { rentoutId: { contains: f.q } }] }] } : {}),
+      ...(f.q ? { AND: [{ OR: [{ title: { contains: f.q, mode: "insensitive" } }, { description: { contains: f.q, mode: "insensitive" } }, { rentoutId: { contains: f.q, mode: "insensitive" } }] }] } : {}),
     },
     include: taskInclude,
     orderBy: [{ dueDate: { sort: "asc", nulls: "last" } }, { id: "desc" }],
