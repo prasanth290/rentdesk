@@ -3,10 +3,23 @@ import { ZodError } from "zod";
 
 export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   if (err instanceof ZodError) {
-    res.status(400).json({ error: "Validation failed", details: err.flatten() });
+    // Lead with the first problem in plain words (e.g. "Password must be at least 8 characters").
+    const first = err.issues[0];
+    const message = first && !/^(Required|Invalid|Expected)/.test(first.message) ? first.message : "Validation failed";
+    res.status(400).json({ error: message, details: err.flatten() });
     return;
   }
-  console.error(err);
+  // A reference to a record that doesn't exist (or belongs to another business).
+  if (err?.code === "P2003" || err?.code === "P2025") {
+    res.status(404).json({ error: "A linked record was not found" });
+    return;
+  }
   const status = typeof err?.status === "number" ? err.status : 500;
-  res.status(status).json({ error: err?.message ?? "Internal server error" });
+  if (status >= 500) {
+    console.error(err);
+    // Never send internal details (queries, file paths) to the browser.
+    res.status(status).json({ error: "Something went wrong on our side. Please try again." });
+    return;
+  }
+  res.status(status).json({ error: err?.message ?? "Request failed" });
 };

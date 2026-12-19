@@ -1,10 +1,11 @@
-import type { Prisma, PrismaClient } from "@prisma/client";
+import type { Prisma } from "@prisma/client";
+import type { Tx as TenantTx } from "../lib/prisma.js";
 import { prisma } from "../lib/prisma.js";
 import { HttpError } from "../lib/httpError.js";
 import { nextInventoryOrderId } from "./numbering.service.js";
 import type { AdjustmentOrderDTO, AdjustmentSource } from "@aeoncare/shared";
 
-type Tx = Omit<PrismaClient, "$connect" | "$disconnect" | "$on" | "$transaction" | "$use" | "$extends">;
+type Tx = TenantTx;
 
 const adjustmentWithRelations = {
   include: { branch: true, createdBy: true, items: { include: { asset: true } } },

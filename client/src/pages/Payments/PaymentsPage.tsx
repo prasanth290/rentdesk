@@ -8,6 +8,7 @@ import { ConfirmDialog } from "../../components/ConfirmDialog.js";
 import { Modal } from "../../components/Modal.js";
 import { FloatInput, FloatSelect, btn } from "../../components/form/Float.js";
 import { TableCard, usePagination } from "../../components/table/TableCard.js";
+import { useAuth } from "../../state/authStore.js";
 import { ActionButton, DeleteIcon, EditIcon, ReceiptIcon, downloadCsv } from "../../components/table/RowActions.js";
 import { useDeletePayment, usePayments, useUpdatePayment } from "../../hooks/useRentouts.js";
 
@@ -98,6 +99,8 @@ const th = "whitespace-nowrap border-b border-line bg-tablehead px-3 py-3";
 const td = "whitespace-nowrap border-b border-line px-3 py-2";
 
 export function PaymentsPage() {
+  const { can } = useAuth();
+  const canModify = can("payments.modify");
   const [purpose, setPurpose] = useState("");
   const [mode, setMode] = useState("");
   const [q, setQ] = useState("");
@@ -236,6 +239,7 @@ export function PaymentsPage() {
                             <path d="M9 13h6M9 17h4" />
                           </svg>
                         </ActionButton>
+                        {canModify ? (<>
                         <ActionButton title={locked ? lockReason(p) : "Edit payment"} tone="violet" disabled={locked} onClick={() => setEditing(p)}>
                           <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
                             <path d="M3 17.25V21h3.75L17.8 9.94l-3.75-3.75L3 17.25Zm17.7-10.2a1 1 0 0 0 0-1.42l-2.33-2.33a1 1 0 0 0-1.42 0l-1.83 1.83 3.75 3.75 1.83-1.83Z" />
@@ -246,6 +250,7 @@ export function PaymentsPage() {
                             <path d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12ZM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4Z" />
                           </svg>
                         </ActionButton>
+                        </>) : null}
                       </div>
                     </td>
                   </tr>

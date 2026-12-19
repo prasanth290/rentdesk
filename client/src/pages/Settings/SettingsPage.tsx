@@ -1,12 +1,15 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import clsx from "clsx";
-import type { LookupKind } from "@aeoncare/shared";
+import type { LookupKind, Permission } from "@aeoncare/shared";
+import { useAuth } from "../../state/authStore.js";
 
 interface Chip {
   label: string;
   /** settings list this chip opens; absent = not built yet */
   to?: LookupKind | string;
+  /** permission needed to open it (default settings.manage) */
+  needs?: Permission | null;
 }
 
 interface Card {
@@ -30,7 +33,7 @@ const CARDS: Card[] = [
     description: "Business profile, branches, GST rates and terms",
     tint: "#E3F0FD",
     icon: i("M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"),
-    chips: [{ label: "Profile" }, { label: "Branches", to: "branches" }, { label: "GST rates" }, { label: "T&C" }],
+    chips: [{ label: "Profile", to: "business", needs: null }, { label: "Branches", to: "branches" }, { label: "GST rates" }, { label: "T&C" }],
   },
   {
     title: "Integrations",
@@ -44,7 +47,7 @@ const CARDS: Card[] = [
     description: "Staff who create, deliver and collect rentals",
     tint: "#E3F6E8",
     icon: i("M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"),
-    chips: [{ label: "Users", to: "users" }, { label: "User roles" }, { label: "Permissions" }],
+    chips: [{ label: "Team & roles", to: "team", needs: "team.manage" }, { label: "Custom roles" }],
   },
   {
     title: "Asset settings",
@@ -69,6 +72,7 @@ const CARDS: Card[] = [
 ];
 
 export function SettingsPage() {
+  const { can } = useAuth();
   const [q, setQ] = useState("");
   const needle = q.trim().toLowerCase();
   const cards = needle
@@ -106,12 +110,12 @@ export function SettingsPage() {
             {c.chips.length ? (
               <div className="mt-3 flex flex-wrap gap-1.5 border-t border-dashed border-line pt-3">
                 {c.chips.map((chip) =>
-                  chip.to ? (
+                  chip.to && (chip.needs === null || can(chip.needs ?? "settings.manage")) ? (
                     <Link key={chip.label} to={`/settings/${chip.to}`} className="rounded-md border border-primary/30 bg-primary-soft px-2 py-1 text-xs font-semibold text-primary hover:border-primary">
                       {chip.label}
                     </Link>
                   ) : (
-                    <span key={chip.label} title="Not available yet" className={clsx("cursor-not-allowed rounded-md border border-line px-2 py-1 text-xs font-semibold text-slate-400")}>
+                    <span key={chip.label} title={chip.to ? "Your role doesn't include this" : "Not available yet"} className={clsx("cursor-not-allowed rounded-md border border-line px-2 py-1 text-xs font-semibold text-slate-400")}>
                       {chip.label}
                     </span>
                   ),

@@ -1,0 +1,305 @@
+import { Router, type Request } from "express";
+import { z } from "zod";
+import { INDUSTRIES, PASSWORD_MIN, ROLE_PERMISSIONS, type MeDTO, type Role } from "@aeoncare/shared";
+import { prisma } from "../lib/prisma.js";
+import { HttpError } from "../lib/httpError.js";
+import { hashPassword, hashToken, newToken, verifyPassword } from "../lib/password.js";
+import { runAsSystem, runAsTenant } from "../lib/tenant.js";
+import { endSession, loadAuth, startSession } from "../middleware/auth.js";
+
+const router = Router();
+
+const email = z.string().trim().toLowerCase().email("Enter a valid email address").max(200);
+const password = z.string().min(PASSWORD_MIN, `Password must be at least ${PASSWORD_MIN} characters`).max(200);
+const name = z.string().trim().min(1, "Enter your name").max(100);
+
+// ---------------------------------------------------------------------------
+// Brute-force protection: a few attempts per IP+email, then a cool-down.
+// In-memory is fine for a single server; move to Redis when running several.
+// ---------------------------------------------------------------------------
+const attempts = new Map<string, { count: number; until: number }>();
+const MAX_ATTEMPTS = 8;
+const WINDOW_MS = 15 * 60 * 1000;
+
+function checkRate(key: string) {
+  const a = attempts.get(key);
+  if (a && a.until > Date.now() && a.count >= MAX_ATTEMPTS) {
+    throw new HttpError(429, "Too many attempts. Wait 15 minutes and try again.");
+  }
+}
+function failRate(key: string) {
+  const a = attempts.get(key);
+  if (!a || a.until < Date.now()) attempts.set(key, { count: 1, until: Date.now() + WINDOW_MS });
+  else a.count += 1;
+}
+const rateKey = (req: Request, who: string) => `${req.ip}|${who}`;
+
+/** Where one-time links point. Set APP_URL in production. */
+const appUrl = () => (process.env.APP_URL ?? "http://localhost:5173").replace(/\/$/, "");
+
+/** Until an email service is connected (phase 7), links are written to the server log. */
+function deliverLink(kind: string, to: string, link: string) {
+  console.log(`[auth] ${kind} link for ${to}: ${link}`);
+}
+
+export async function issueToken(userId: number, type: "invite" | "reset" | "setup", days: number) {
+  const token = newToken();
+  await runAsSystem(async () => {
+    // Only the newest link of each kind works.
+    await prisma.authToken.deleteMany({ where: { userId, type, usedAt: null } });
+    await prisma.authToken.create({ data: { id: hashToken(token), userId, type, expiresAt: new Date(Date.now() + days * 864e5) } });
+  });
+  return token;
+}
+
+async function useToken(token: string, type: "invite" | "reset" | "setup", consume: boolean) {
+  return runAsSystem(async () => {
+    const t = await prisma.authToken.findUnique({ where: { id: hashToken(token) }, include: { user: true } });
+    if (!t || t.type !== type || t.usedAt || t.expiresAt < new Date() || !t.user.active) {
+      throw new HttpError(400, "This link is invalid or has expired. Ask for a new one.");
+    }
+    if (consume) await prisma.authToken.update({ where: { id: t.id }, data: { usedAt: new Date() } });
+    return t;
+  });
+}
+
+async function me(userId: number): Promise<MeDTO> {
+  return runAsSystem(async () => {
+    const u = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
+    const org = await prisma.organization.findUniqueOrThrow({ where: { id: u.organizationId } });
+    const role = u.role as Role;
+    return {
+      user: { id: u.id, name: u.name, email: u.email ?? "", role },
+      organization: {
+        id: org.id,
+        name: org.name,
+        slug: org.slug,
+        industry: org.industry,
+        logoUrl: org.logoUrl,
+        plan: org.plan,
+        trialEndsAt: org.trialEndsAt ? org.trialEndsAt.toISOString() : null,
+      },
+      permissions: [...(ROLE_PERMISSIONS[role] ?? [])],
+    };
+  });
+}
+
+async function emailTaken(address: string, exceptUserId?: number) {
+  const u = await runAsSystem(() => prisma.user.findUnique({ where: { email: address } }));
+  return !!u && u.id !== exceptUserId;
+}
+
+// ---------------------------------------------------------------------------
+// Starter data so a new business can create its first rental straight away.
+// ---------------------------------------------------------------------------
+const STARTER_CATEGORIES: Record<string, string[]> = {
+  medical: ["Hospital beds", "Wheelchairs", "Oxygen equipment", "Patient monitors", "Mobility aids"],
+  event: ["Furniture", "Lighting", "Sound", "Tents & canopies", "Decor"],
+  camera: ["Cameras", "Lenses", "Lighting", "Audio", "Accessories"],
+  construction: ["Power tools", "Scaffolding", "Generators", "Heavy equipment", "Safety gear"],
+  furniture: ["Furniture", "Appliances", "Electronics", "Beds & mattresses"],
+  general: ["Equipment", "Accessories"],
+};
+
+function slugify(s: string) {
+  return s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "business";
+}
+
+const signupSchema = z.object({
+  businessName: z.string().trim().min(2, "Enter your business name").max(100),
+  industry: z.enum(INDUSTRIES.map((i) => i.id) as [string, ...string[]]).default("general"),
+  name,
+  email,
+  password,
+});
+
+router.post("/signup", async (req, res, next) => {
+  try {
+    const input = signupSchema.parse(req.body);
+    checkRate(rateKey(req, "signup"));
+    failRate(rateKey(req, "signup")); // counts every signup from one IP, not just failures
+    if (await emailTaken(input.email)) throw new HttpError(409, "An account with this email already exists. Sign in instead.");
+
+    const org = await runAsSystem(async () => {
+      let slug = slugify(input.businessName);
+      for (let i = 2; await prisma.organization.findUnique({ where: { slug } }); i++) slug = `${slugify(input.businessName)}-${i}`;
+      return prisma.organization.create({
+        data: { name: input.businessName, slug, industry: input.industry, plan: "trial", trialEndsAt: new Date(Date.now() + 14 * 864e5) },
+      });
+    });
+
+    const passwordHash = await hashPassword(input.password);
+    const user = await runAsTenant({ organizationId: org.id, userId: null, role: "owner" }, async () => {
+      const owner = await prisma.user.create({ data: { name: input.name, email: input.email, passwordHash, role: "owner" } });
+      await prisma.branch.create({ data: { name: "Main branch" } });
+      await prisma.category.createMany({ data: (STARTER_CATEGORIES[input.industry] ?? STARTER_CATEGORIES.general).map((n) => ({ name: n })) });
+      await prisma.customerCategory.createMany({ data: ["Regular", "Business", "Hospital / Clinic"].map((n) => ({ name: n })) });
+      await prisma.expenseCategory.createMany({ data: ["Transport", "Repairs & maintenance", "Salaries", "Rent & utilities", "Other"].map((n) => ({ name: n })) });
+      return owner;
+    });
+
+    await startSession(req, res, user.id);
+    res.status(201).json(await me(user.id));
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post("/login", async (req, res, next) => {
+  try {
+    const input = z.object({ email, password: z.string().min(1, "Enter your password").max(200) }).parse(req.body);
+    const key = rateKey(req, input.email);
+    checkRate(key);
+    const user = await runAsSystem(() => prisma.user.findUnique({ where: { email: input.email } }));
+    const ok = await verifyPassword(input.password, user?.passwordHash);
+    if (!user || !ok || !user.active) {
+      failRate(key);
+      throw new HttpError(401, user && ok && !user.active ? "This account has been deactivated. Ask your business owner." : "Wrong email or password");
+    }
+    attempts.delete(key);
+    await startSession(req, res, user.id);
+    res.json(await me(user.id));
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post("/logout", async (req, res, next) => {
+  try {
+    await endSession(req, res);
+    res.status(204).end();
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get("/me", async (req, res, next) => {
+  try {
+    const auth = await loadAuth(req);
+    if (!auth) return res.status(401).json({ error: "Please sign in" });
+    res.json(await me(auth.userId));
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post("/change-password", async (req, res, next) => {
+  try {
+    const auth = await loadAuth(req);
+    if (!auth) return res.status(401).json({ error: "Please sign in" });
+    const input = z.object({ currentPassword: z.string().min(1).max(200), newPassword: password }).parse(req.body);
+    const user = await runAsSystem(() => prisma.user.findUniqueOrThrow({ where: { id: auth.userId } }));
+    if (!(await verifyPassword(input.currentPassword, user.passwordHash))) throw new HttpError(400, "Current password is wrong");
+    await runAsSystem(async () => {
+      await prisma.user.update({ where: { id: user.id }, data: { passwordHash: await hashPassword(input.newPassword) } });
+      // Sign out every other device.
+      await prisma.session.deleteMany({ where: { userId: user.id, id: { not: auth.sessionId } } });
+    });
+    res.status(204).end();
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post("/forgot-password", async (req, res, next) => {
+  try {
+    const input = z.object({ email }).parse(req.body);
+    const key = rateKey(req, `forgot|${input.email}`);
+    checkRate(key);
+    failRate(key);
+    const user = await runAsSystem(() => prisma.user.findUnique({ where: { email: input.email } }));
+    if (user?.active && user.passwordHash) {
+      const token = await issueToken(user.id, "reset", 1);
+      deliverLink("Password reset", input.email, `${appUrl()}/reset-password/${token}`);
+    }
+    // Same answer either way, so this can't be used to discover which emails have accounts.
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post("/reset-password", async (req, res, next) => {
+  try {
+    const input = z.object({ token: z.string().min(10).max(200), password }).parse(req.body);
+    const t = await useToken(input.token, "reset", true);
+    await runAsSystem(async () => {
+      await prisma.user.update({ where: { id: t.userId }, data: { passwordHash: await hashPassword(input.password) } });
+      await prisma.session.deleteMany({ where: { userId: t.userId } });
+    });
+    await startSession(req, res, t.userId);
+    res.json(await me(t.userId));
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** Details shown on the invite / setup page before the person sets a password. */
+router.get("/link/:type/:token", async (req, res, next) => {
+  try {
+    const type = z.enum(["invite", "setup", "reset"]).parse(req.params.type);
+    const t = await useToken(req.params.token, type, false);
+    const org = await runAsSystem(() => prisma.organization.findUniqueOrThrow({ where: { id: t.user.organizationId } }));
+    res.json({ name: t.user.name, email: t.user.email, role: t.user.role, organizationName: org.name });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post("/accept-invite", async (req, res, next) => {
+  try {
+    const input = z.object({ token: z.string().min(10).max(200), name, password }).parse(req.body);
+    const t = await useToken(input.token, "invite", true);
+    await runAsSystem(async () =>
+      prisma.user.update({ where: { id: t.userId }, data: { name: input.name, passwordHash: await hashPassword(input.password) } }),
+    );
+    await startSession(req, res, t.userId);
+    res.json(await me(t.userId));
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** First owner of an organisation that existed before logins (created from the start-up link). */
+router.post("/setup", async (req, res, next) => {
+  try {
+    const input = z.object({ token: z.string().min(10).max(200), name, email, password }).parse(req.body);
+    const t = await useToken(input.token, "setup", false);
+    if (await emailTaken(input.email, t.userId)) throw new HttpError(409, "This email is already used by another account");
+    await useToken(input.token, "setup", true);
+    await runAsSystem(async () =>
+      prisma.user.update({
+        where: { id: t.userId },
+        data: { name: input.name, email: input.email, passwordHash: await hashPassword(input.password), role: "owner", active: true },
+      }),
+    );
+    await startSession(req, res, t.userId);
+    res.json(await me(t.userId));
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * On start-up: any organisation without an owner who can sign in gets a fresh one-time setup link
+ * in the server log. This is how the business that existed before logins claims its account.
+ */
+export async function printSetupLinks() {
+  const orgs = await runAsSystem(() => prisma.organization.findMany());
+  for (const org of orgs) {
+    const owner = await runAsSystem(() =>
+      prisma.user.findFirst({ where: { organizationId: org.id, role: "owner", active: true, passwordHash: { not: null } } }),
+    );
+    if (owner) continue;
+    const placeholder = await runAsTenant({ organizationId: org.id, userId: null, role: "owner" }, async () => {
+      return (
+        (await prisma.user.findFirst({ where: { role: "owner", passwordHash: null } })) ??
+        (await prisma.user.create({ data: { name: "Owner", role: "owner" } }))
+      );
+    });
+    const token = await issueToken(placeholder.id, "setup", 7);
+    console.log(`[auth] "${org.name}" has no owner login yet. Create it here (valid 7 days): ${appUrl()}/setup/${token}`);
+  }
+}
+
+export default router;

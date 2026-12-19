@@ -1,14 +1,26 @@
 const BASE = "/api";
 
+/** Fired when the server says the session is gone; the auth store listens and shows the login page. */
+export const AUTH_EXPIRED_EVENT = "auth:expired";
+
+async function fail(res: Response, fallback: string, path: string): Promise<never> {
+  const body = await res.json().catch(() => ({}));
+  if (res.status === 401 && !path.startsWith("/auth/")) window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
+  throw new ApiError(body.error ?? `${fallback}: ${res.status}`, res.status);
+}
+
+export class ApiError extends Error {
+  constructor(message: string, public status: number) {
+    super(message);
+  }
+}
+
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const res = await fetch(`${BASE}${path}`, {
     headers: { "Content-Type": "application/json" },
     ...options,
   });
-  if (!res.ok) {
-    const body = await res.json().catch(() => ({}));
-    throw new Error(body.error ?? `Request failed: ${res.status}`);
-  }
+  if (!res.ok) await fail(res, "Request failed", path);
   if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
 }
@@ -28,10 +40,7 @@ export const api = {
     for (const [k, v] of Object.entries(extra ?? {})) form.append(k, v);
     form.append(fieldName, file);
     const res = await fetch(`${BASE}${path}`, { method: "POST", body: form });
-    if (!res.ok) {
-      const body = await res.json().catch(() => ({}));
-      throw new Error(body.error ?? `Upload failed: ${res.status}`);
-    }
+    if (!res.ok) await fail(res, "Upload failed", path);
     return res.json() as Promise<T>;
   },
 };

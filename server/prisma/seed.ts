@@ -1,4 +1,5 @@
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "../src/lib/prisma.js";
+import { runAsSystem, runAsTenant } from "../src/lib/tenant.js";
 import { addDays, computePricing, todayInKolkata } from "@aeoncare/shared";
 import { createAdjustmentOrder } from "../src/services/adjustmentOrders.service.js";
 import { nextInventoryOrderId } from "../src/services/numbering.service.js";
@@ -6,7 +7,6 @@ import { createPurchaseOrder, updatePurchaseOrder, recordPurchaseOrderPayment } 
 import { createTransferOrder, updateTransferOrder } from "../src/services/transferOrders.service.js";
 import { createReturnOrder } from "../src/services/returnOrders.service.js";
 
-const prisma = new PrismaClient();
 
 const GST_BP = 1800; // 18.00%
 
@@ -617,7 +617,21 @@ async function main() {
   console.log("Seed complete.");
 }
 
-main()
+/**
+ * Sample data for a brand-new development database only. The database now holds many businesses,
+ * so the seed refuses to run when any organisation exists (it would otherwise wipe their data).
+ */
+async function seedEmptyDatabase() {
+  const existing = await runAsSystem(() => prisma.organization.count());
+  if (existing > 0) {
+    throw new Error(`Refusing to seed: the database already has ${existing} organisation(s). Seed only runs on an empty database.`);
+  }
+  const org = await runAsSystem(() => prisma.organization.create({ data: { name: "Demo Medical Rentals", slug: "demo-medical", industry: "medical" } }));
+  await runAsTenant({ organizationId: org.id, userId: null, role: "owner" }, main);
+  console.log(`Seeded organisation ${org.id}. Start the server to get its owner setup link.`);
+}
+
+seedEmptyDatabase()
   .catch((err) => {
     console.error(err);
     process.exitCode = 1;

@@ -1,0 +1,98 @@
+/**
+ * Product branding and the role/permission model, shared by the server (enforcement) and
+ * the client (what to show). The server is the source of truth: hiding a button in the UI
+ * is a convenience, every write is also checked in server/src/middleware/auth.ts.
+ */
+
+/** The SaaS product's own brand. Each customer business shows its own name inside the app. */
+export const PRODUCT = {
+  /** Placeholder until the final product name is chosen — change it here only. */
+  name: "RentDesk",
+  tagline: "Rental management for equipment businesses",
+} as const;
+
+export const ROLES = ["owner", "admin", "manager", "staff", "driver"] as const;
+export type Role = (typeof ROLES)[number];
+
+export const ROLE_LABEL: Record<Role, string> = {
+  owner: "Owner",
+  admin: "Admin",
+  manager: "Manager",
+  staff: "Staff",
+  driver: "Driver",
+};
+
+export const ROLE_DESCRIPTION: Record<Role, string> = {
+  owner: "Full access, including billing and the business profile",
+  admin: "Full access to data, settings and team",
+  manager: "Runs daily operations, inventory, expenses and reports",
+  staff: "Creates rentals, customers and records payments",
+  driver: "Sees deliveries and pickups, records collections",
+};
+
+export const PERMISSIONS = [
+  "rentals.edit", // create/edit rentouts, quotations, tasks
+  "rentals.cancel", // cancel / refund flows
+  "payments.record",
+  "payments.modify", // edit or delete a recorded payment
+  "customers.edit",
+  "assets.edit",
+  "inventory.edit",
+  "expenses.view",
+  "expenses.edit",
+  "reports.view",
+  "settings.manage",
+  "team.manage",
+  "org.manage",
+] as const;
+export type Permission = (typeof PERMISSIONS)[number];
+
+const ALL = [...PERMISSIONS];
+export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
+  owner: ALL,
+  admin: ALL.filter((p) => p !== "org.manage"),
+  manager: ["rentals.edit", "rentals.cancel", "payments.record", "customers.edit", "assets.edit", "inventory.edit", "expenses.view", "expenses.edit", "reports.view"],
+  staff: ["rentals.edit", "payments.record", "customers.edit"],
+  driver: ["payments.record"],
+};
+
+export function can(role: Role | string | null | undefined, permission: Permission): boolean {
+  return !!role && (ROLE_PERMISSIONS[role as Role] ?? []).includes(permission);
+}
+
+/** Roles this role may give to (or take from) someone else. */
+export function assignableRoles(role: Role): Role[] {
+  if (role === "owner") return [...ROLES];
+  if (role === "admin") return ["manager", "staff", "driver"];
+  return [];
+}
+
+export const INDUSTRIES = [
+  { id: "medical", label: "Medical & healthcare equipment" },
+  { id: "event", label: "Party & event rentals" },
+  { id: "camera", label: "Camera & AV equipment" },
+  { id: "construction", label: "Construction & tools" },
+  { id: "furniture", label: "Furniture & appliances" },
+  { id: "general", label: "Other equipment" },
+] as const;
+export type Industry = (typeof INDUSTRIES)[number]["id"];
+
+export const PASSWORD_MIN = 8;
+
+export interface MeDTO {
+  user: { id: number; name: string; email: string; role: Role };
+  organization: { id: number; name: string; slug: string; industry: string; logoUrl: string | null; plan: string; trialEndsAt: string | null };
+  permissions: Permission[];
+}
+
+export interface TeamMemberDTO {
+  id: number;
+  name: string;
+  email: string | null;
+  role: Role;
+  active: boolean;
+  hasLogin: boolean;
+  invitePending: boolean;
+  lastLoginAt: string | null;
+  isYou: boolean;
+}

@@ -1,8 +1,8 @@
-import type { PrismaClient } from "@prisma/client";
+import type { Tx } from "../lib/prisma.js";
 import { prisma } from "../lib/prisma.js";
 import type { RecordType } from "@aeoncare/shared";
 
-type Client = Pick<PrismaClient, "counter">;
+type Client = Pick<Tx, "counter">;
 
 const PREFIX: Record<RecordType, string> = { rentout: "R", quotation: "Q" };
 

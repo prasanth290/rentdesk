@@ -1,8 +1,10 @@
 import express from "express";
-import cors from "cors";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { errorHandler } from "./middleware/errorHandler.js";
+import { authorize, requireAuth } from "./middleware/auth.js";
+import authRouter from "./routes/auth.routes.js";
+import { orgRouter, teamRouter } from "./routes/team.routes.js";
 import branchesRouter from "./routes/branches.routes.js";
 import categoriesRouter from "./routes/categories.routes.js";
 import brandsRouter from "./routes/brands.routes.js";
@@ -30,11 +32,16 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export const app = express();
 
-app.use(cors());
-app.use(express.json());
-app.use("/uploads", express.static(path.join(__dirname, "..", "uploads")));
+// The client is served from the same origin (Vite proxy in dev), so no cross-origin access is needed.
+app.set("trust proxy", 1);
+app.use(express.json({ limit: "1mb" }));
 
 app.get("/api/health", (_req, res) => res.json({ ok: true }));
+app.use("/api/auth", authRouter);
+
+// Everything below needs a signed-in user and runs as that user's organisation.
+app.use("/api", requireAuth, authorize);
+app.use("/uploads", requireAuth, express.static(path.join(__dirname, "..", "uploads")));
 
 app.use("/api/branches", branchesRouter);
 app.use("/api/categories", categoriesRouter);
@@ -58,5 +65,7 @@ app.use("/api/expenses", expensesRouter);
 app.use("/api/expense-categories", expenseCategoriesRouter);
 app.use("/api/tasks", tasksRouter);
 app.use("/api/settings", lookupsRouter);
+app.use("/api/team", teamRouter);
+app.use("/api/org", orgRouter);
 
 app.use(errorHandler);

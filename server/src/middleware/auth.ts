@@ -1,0 +1,149 @@
+import type { NextFunction, Request, Response } from "express";
+import { can, type Permission, type Role } from "@aeoncare/shared";
+import { prisma } from "../lib/prisma.js";
+import { hashToken, newToken } from "../lib/password.js";
+import { enterTenant, runAsSystem } from "../lib/tenant.js";
+
+export const SESSION_COOKIE = "rd_session";
+const SESSION_DAYS = 30;
+const TOUCH_EVERY_MS = 60 * 60 * 1000;
+
+export interface AuthInfo {
+  sessionId: string;
+  userId: number;
+  organizationId: number;
+  role: Role;
+  name: string;
+  email: string;
+}
+
+declare global {
+  // eslint-disable-next-line @typescript-eslint/no-namespace
+  namespace Express {
+    interface Request {
+      auth?: AuthInfo;
+    }
+  }
+}
+
+export function readCookie(req: Request, name: string): string | null {
+  const header = req.headers.cookie;
+  if (!header) return null;
+  for (const part of header.split(";")) {
+    const i = part.indexOf("=");
+    if (i > 0 && part.slice(0, i).trim() === name) return decodeURIComponent(part.slice(i + 1).trim());
+  }
+  return null;
+}
+
+function cookieAttrs(maxAgeSeconds: number) {
+  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
+  return `Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSeconds}${secure}`;
+}
+
+/** Create a session for a user and set the cookie. Call inside runAsSystem or a tenant context. */
+export async function startSession(req: Request, res: Response, userId: number) {
+  const token = newToken();
+  const expiresAt = new Date(Date.now() + SESSION_DAYS * 864e5);
+  await runAsSystem(async () => {
+    await prisma.session.create({
+      data: { id: hashToken(token), userId, expiresAt, userAgent: req.headers["user-agent"]?.slice(0, 200) ?? null },
+    });
+    await prisma.user.update({ where: { id: userId }, data: { lastLoginAt: new Date() } });
+  });
+  res.setHeader("Set-Cookie", `${SESSION_COOKIE}=${token}; ${cookieAttrs(SESSION_DAYS * 86400)}`);
+}
+
+export async function endSession(req: Request, res: Response) {
+  const token = readCookie(req, SESSION_COOKIE);
+  if (token) await runAsSystem(() => prisma.session.deleteMany({ where: { id: hashToken(token) } }));
+  res.setHeader("Set-Cookie", `${SESSION_COOKIE}=; ${cookieAttrs(0)}`);
+}
+
+/** Look up the session cookie. Returns null when missing, expired or the user is deactivated. */
+export async function loadAuth(req: Request): Promise<AuthInfo | null> {
+  const token = readCookie(req, SESSION_COOKIE);
+  if (!token) return null;
+  const id = hashToken(token);
+  return runAsSystem(async () => {
+    const s = await prisma.session.findUnique({
+      where: { id },
+      include: { user: { select: { id: true, organizationId: true, role: true, name: true, email: true, active: true, passwordHash: true } } },
+    });
+    if (!s || s.expiresAt < new Date() || !s.user.active || !s.user.passwordHash || !s.user.email) {
+      if (s) await prisma.session.delete({ where: { id } }).catch(() => undefined);
+      return null;
+    }
+    if (Date.now() - s.lastSeenAt.getTime() > TOUCH_EVERY_MS) {
+      // Sliding expiry: an active user stays signed in.
+      await prisma.session.update({ where: { id }, data: { lastSeenAt: new Date(), expiresAt: new Date(Date.now() + SESSION_DAYS * 864e5) } });
+    }
+    return { sessionId: id, userId: s.user.id, organizationId: s.user.organizationId, role: s.user.role as Role, name: s.user.name, email: s.user.email };
+  });
+}
+
+/** Rejects requests without a valid session; runs the rest of the request as the user's organisation. */
+export function requireAuth(req: Request, res: Response, next: NextFunction) {
+  loadAuth(req)
+    .then((auth) => {
+      if (!auth) return res.status(401).json({ error: "Please sign in" });
+      req.auth = auth;
+      enterTenant({ organizationId: auth.organizationId, userId: auth.userId, role: auth.role }, next);
+    })
+    .catch(next);
+}
+
+/**
+ * Which permission each write needs. First match wins; any other write needs `rentals.edit`.
+ * Reads are open to every signed-in member except the few listed with method GET.
+ */
+const RULES: { methods: string; path: RegExp; permission: Permission | null }[] = [
+  // Reads that are not for everyone
+  { methods: "GET", path: /^\/api\/reports\//, permission: "reports.view" },
+  { methods: "GET", path: /^\/api\/expenses(\/|$)/, permission: "expenses.view" },
+  { methods: "GET", path: /^\/api\/team(\/|$)/, permission: "team.manage" },
+  { methods: "GET", path: /^\/api\/settings\/users(\/|$)/, permission: "team.manage" },
+  { methods: "GET", path: /./, permission: null },
+  // Writes
+  { methods: "POST", path: /^\/api\/notifications\//, permission: null },
+  { methods: "PATCH", path: /^\/api\/notifications\//, permission: null },
+  { methods: "PATCH", path: /^\/api\/tasks\/\d+$/, permission: null }, // anyone can tick off a task
+  { methods: "PATCH DELETE", path: /^\/api\/payments\//, permission: "payments.modify" },
+  { methods: "POST", path: /^\/api\/payments\/\d+\/undo$/, permission: "payments.modify" },
+  { methods: "POST", path: /^\/api\/rentouts\/[^/]+\/payments\/refund$/, permission: "rentals.cancel" },
+  { methods: "POST", path: /^\/api\/rentouts\/[^/]+\/payments$/, permission: "payments.record" },
+  { methods: "POST", path: /^\/api\/rentouts\/[^/]+\/confirm-cancel$/, permission: "rentals.cancel" },
+  { methods: "POST", path: /^\/api\/rentouts\/[^/]+\/expenses$/, permission: "expenses.edit" },
+  { methods: "*", path: /^\/api\/(customers|customer-categories)(\/|$)/, permission: "customers.edit" },
+  { methods: "*", path: /^\/api\/(assets|brands|categories)(\/|$)/, permission: "assets.edit" },
+  { methods: "*", path: /^\/api\/(inventory|adjustment-orders|transfer-orders|purchase-orders|return-orders|suppliers)(\/|$)/, permission: "inventory.edit" },
+  { methods: "*", path: /^\/api\/(expenses|expense-categories)(\/|$)/, permission: "expenses.edit" },
+  { methods: "*", path: /^\/api\/settings\/users(\/|$)/, permission: "team.manage" },
+  { methods: "*", path: /^\/api\/settings\//, permission: "settings.manage" },
+  { methods: "*", path: /^\/api\/team(\/|$)/, permission: "team.manage" },
+  { methods: "*", path: /^\/api\/org(\/|$)/, permission: "org.manage" },
+];
+
+export function permissionFor(method: string, path: string): Permission | null {
+  for (const r of RULES) {
+    if ((r.methods === "*" || r.methods.split(" ").includes(method)) && r.path.test(path)) return r.permission;
+  }
+  return "rentals.edit";
+}
+
+/** Enforces the RULES table. Mount after requireAuth. */
+export function authorize(req: Request, res: Response, next: NextFunction) {
+  const method = req.method === "HEAD" ? "GET" : req.method;
+  const path = (req.originalUrl.split("?")[0] ?? "").replace(/\/+$/, "") || "/";
+  const needed = permissionFor(method, path);
+  if (needed && !can(req.auth?.role, needed)) {
+    return res.status(403).json({ error: "Your role doesn't allow this. Ask an owner or admin." });
+  }
+  next();
+}
+
+/** For routes that check one specific permission themselves. */
+export function requirePermission(permission: Permission) {
+  return (req: Request, res: Response, next: NextFunction) =>
+    can(req.auth?.role, permission) ? next() : res.status(403).json({ error: "Your role doesn't allow this. Ask an owner or admin." });
+}

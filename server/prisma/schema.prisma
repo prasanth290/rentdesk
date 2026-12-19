@@ -8,6 +8,49 @@ generator client {
 }
 
 // ---------------------------------------------------------------------------
+// Multi-tenancy: every business that signs up is an Organization. Top-level tables carry
+// organizationId; child tables (line items, addresses, images, stock…) belong to a tenant
+// through their parent. Filtering is enforced centrally in src/lib/prisma.ts.
+// ---------------------------------------------------------------------------
+
+model Organization {
+  id          Int       @id @default(autoincrement())
+  name        String
+  slug        String    @unique
+  industry    String    @default("general")
+  logoUrl     String?
+  plan        String    @default("trial")
+  trialEndsAt DateTime?
+  createdAt   DateTime  @default(now())
+}
+
+/// Login session. The cookie holds a random token; only its SHA-256 hash is stored here.
+model Session {
+  id         String   @id // sha256(token)
+  userId     Int
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+  expiresAt  DateTime
+  lastSeenAt DateTime @default(now())
+  userAgent  String?
+
+  @@index([userId])
+}
+
+/// One-time links: staff invites, password resets and first-owner setup. Only the hash is stored.
+model AuthToken {
+  id        String    @id // sha256(token)
+  type      String // 'invite' | 'reset' | 'setup'
+  userId    Int
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+// ---------------------------------------------------------------------------
 // Money convention: every monetary amount is an Int column counting paise
 // (1/100 INR), suffixed `Cents`. Percentages (GST %, percent-type discounts)
 // are Int columns counting basis points (1/100 of a percent — 1800 = 18.00%),
@@ -17,41 +60,61 @@ generator client {
 // ---------------------------------------------------------------------------
 
 model Branch {
-  id        Int               @id @default(autoincrement())
-  name      String
-  stocks    Stock[]
-  rentouts  Rentout[]
-  lineItems RentoutLineItem[]
-  customers Customer[]
-  tasks     Task[]
+  id             Int               @id @default(autoincrement())
+  /// Tenant. Set automatically by the Prisma tenant extension (src/lib/prisma.ts) — never by callers.
+  organizationId Int               @default(0)
+  name           String
+  stocks         Stock[]
+  rentouts       Rentout[]
+  lineItems      RentoutLineItem[]
+  customers      Customer[]
+  tasks          Task[]
 
   adjustmentOrders AdjustmentOrder[]
   transfersFrom    TransferOrder[]   @relation("TransferFromBranch")
   transfersTo      TransferOrder[]   @relation("TransferToBranch")
   purchaseOrders   PurchaseOrder[]
   returnOrders     ReturnOrder[]
+
+  @@index([organizationId])
 }
 
 model Category {
-  id     Int     @id @default(autoincrement())
-  name   String
-  assets Asset[]
+  id             Int     @id @default(autoincrement())
+  /// Tenant. Set automatically by the Prisma tenant extension (src/lib/prisma.ts) — never by callers.
+  organizationId Int     @default(0)
+  name           String
+  assets         Asset[]
+
+  @@index([organizationId])
 }
 
 model Brand {
-  id     Int     @id @default(autoincrement())
-  name   String
-  assets Asset[]
+  id             Int     @id @default(autoincrement())
+  /// Tenant. Set automatically by the Prisma tenant extension (src/lib/prisma.ts) — never by callers.
+  organizationId Int     @default(0)
+  name           String
+  assets         Asset[]
+
+  @@index([organizationId])
 }
 
 model User {
-  id               Int       @id @default(autoincrement())
+  id               Int         @id @default(autoincrement())
+  /// Tenant. Set automatically by the Prisma tenant extension (src/lib/prisma.ts) — never by callers.
+  organizationId   Int         @default(0)
   name             String
-  role             String    @default("Staff")
-  createdRentouts  Rentout[] @relation("CreatedBy")
-  assignedRentouts Rentout[] @relation("AssignedTo")
+  role             String      @default("staff") // owner | admin | manager | staff | driver (see shared/src/auth.ts)
+  email            String?     @unique // login; null for staff without a login (e.g. drivers who don't use the app)
+  passwordHash     String?
+  active           Boolean     @default(true)
+  lastLoginAt      DateTime?
+  sessions         Session[]
+  authTokens       AuthToken[]
+  createdRentouts  Rentout[]   @relation("CreatedBy")
+  assignedRentouts Rentout[]   @relation("AssignedTo")
   expenses         Expense[]
-  payments         Payment[] @relation("PaymentCreatedBy")
+  payments         Payment[]   @relation("PaymentCreatedBy")
 
   adjustmentOrders       AdjustmentOrder[]
   transferFromOrders     TransferOrder[]   @relation("TransferFromResponsible")
@@ -60,16 +123,24 @@ model User {
   triggeredNotifications Notification[]
   assignedTasks          Task[]            @relation("TaskAssignee")
   createdTasks           Task[]            @relation("TaskCreator")
+
+  @@index([organizationId])
 }
 
 model CustomerCategory {
-  id        Int        @id @default(autoincrement())
-  name      String
-  customers Customer[]
+  id             Int        @id @default(autoincrement())
+  /// Tenant. Set automatically by the Prisma tenant extension (src/lib/prisma.ts) — never by callers.
+  organizationId Int        @default(0)
+  name           String
+  customers      Customer[]
+
+  @@index([organizationId])
 }
 
 model Customer {
   id               Int       @id @default(autoincrement())
+  /// Tenant. Set automatically by the Prisma tenant extension (src/lib/prisma.ts) — never by callers.
+  organizationId   Int       @default(0)
   customerType     String    @default("individual") // 'individual' | 'business'
   name             String
   mobile           String?
@@ -97,6 +168,8 @@ model Customer {
   notifications Notification[]
 
   createdAt DateTime @default(now())
+
+  @@index([organizationId])
 }
 
 model CustomerAddress {
@@ -128,6 +201,8 @@ model CustomerDocument {
 
 model Asset {
   id                    Int       @id @default(autoincrement())
+  /// Tenant. Set automatically by the Prisma tenant extension (src/lib/prisma.ts) — never by callers.
+  organizationId        Int       @default(0)
   name                  String
   barcode               String?
   purchasePriceCents    Int?
@@ -161,6 +236,8 @@ model Asset {
   transferOrderItems   TransferOrderItem[]
   purchaseOrderItems   PurchaseOrderItem[]
   returnOrderItems     ReturnOrderItem[]
+
+  @@index([organizationId])
 }
 
 model AssetImage {
@@ -224,16 +301,22 @@ model Counter {
 // ---------------------------------------------------------------------------
 
 model Supplier {
-  id          Int     @id @default(autoincrement())
-  name        String
-  contactInfo String?
+  id             Int     @id @default(autoincrement())
+  /// Tenant. Set automatically by the Prisma tenant extension (src/lib/prisma.ts) — never by callers.
+  organizationId Int     @default(0)
+  name           String
+  contactInfo    String?
 
   purchaseOrders PurchaseOrder[]
   returnOrders   ReturnOrder[]
+
+  @@index([organizationId])
 }
 
 model AdjustmentOrder {
-  id String @id // e.g. "ADJ1001"
+  id             String @id // e.g. "ADJ1001"
+  /// Tenant. Set automatically by the Prisma tenant extension (src/lib/prisma.ts) — never by callers.
+  organizationId Int    @default(0)
 
   adjustmentDate DateTime
   branchId       Int
@@ -252,6 +335,8 @@ model AdjustmentOrder {
   createdAt DateTime @default(now())
 
   items AdjustmentOrderItem[]
+
+  @@index([organizationId])
 }
 
 model AdjustmentOrderItem {
@@ -266,7 +351,9 @@ model AdjustmentOrderItem {
 }
 
 model TransferOrder {
-  id String @id // e.g. "TRF1001"
+  id             String @id // e.g. "TRF1001"
+  /// Tenant. Set automatically by the Prisma tenant extension (src/lib/prisma.ts) — never by callers.
+  organizationId Int    @default(0)
 
   orderDate    DateTime
   deliveryDate DateTime?
@@ -287,6 +374,8 @@ model TransferOrder {
   createdAt DateTime @default(now())
 
   items TransferOrderItem[]
+
+  @@index([organizationId])
 }
 
 model TransferOrderItem {
@@ -302,7 +391,9 @@ model TransferOrderItem {
 }
 
 model PurchaseOrder {
-  id String @id // PO number, e.g. "PO1001"
+  id             String @id // PO number, e.g. "PO1001"
+  /// Tenant. Set automatically by the Prisma tenant extension (src/lib/prisma.ts) — never by callers.
+  organizationId Int    @default(0)
 
   supplierId       Int
   supplier         Supplier  @relation(fields: [supplierId], references: [id])
@@ -330,6 +421,8 @@ model PurchaseOrder {
   items        PurchaseOrderItem[]
   payments     PurchaseOrderPayment[]
   returnOrders ReturnOrder[]
+
+  @@index([organizationId])
 }
 
 model PurchaseOrderItem {
@@ -363,7 +456,9 @@ model PurchaseOrderPayment {
 
 /// Return to a supplier — distinct from a customer/rentout return.
 model ReturnOrder {
-  id String @id // e.g. "RET1001"
+  id             String @id // e.g. "RET1001"
+  /// Tenant. Set automatically by the Prisma tenant extension (src/lib/prisma.ts) — never by callers.
+  organizationId Int    @default(0)
 
   returnDate      DateTime
   supplierId      Int
@@ -385,6 +480,8 @@ model ReturnOrder {
   createdAt DateTime @default(now())
 
   items ReturnOrderItem[]
+
+  @@index([organizationId])
 }
 
 model ReturnOrderItem {
@@ -402,8 +499,10 @@ model ReturnOrderItem {
 
 /// Unified shape for Rentouts AND Quotations, discriminated by `type`.
 model Rentout {
-  id   String @id
-  type String // 'rentout' | 'quotation'
+  id             String @id
+  /// Tenant. Set automatically by the Prisma tenant extension (src/lib/prisma.ts) — never by callers.
+  organizationId Int    @default(0)
+  type           String // 'rentout' | 'quotation'
 
   customerId Int
   customer   Customer @relation(fields: [customerId], references: [id])
@@ -454,6 +553,8 @@ model Rentout {
   documents     RentoutDocument[]
   notifications Notification[]
   tasks         Task[]
+
+  @@index([organizationId])
 }
 
 model RentoutDocument {
@@ -517,9 +618,11 @@ model RentoutPricing {
 }
 
 model Payment {
-  id        Int     @id @default(autoincrement())
-  rentoutId String
-  rentout   Rentout @relation(fields: [rentoutId], references: [id])
+  id             Int     @id @default(autoincrement())
+  /// Tenant. Set automatically by the Prisma tenant extension (src/lib/prisma.ts) — never by callers.
+  organizationId Int     @default(0)
+  rentoutId      String
+  rentout        Rentout @relation(fields: [rentoutId], references: [id])
 
   amountCents     Int
   paymentDate     DateTime
@@ -535,20 +638,28 @@ model Payment {
   createdAt   DateTime @default(now())
 
   notifications Notification[]
+
+  @@index([organizationId])
 }
 
 model ExpenseCategory {
-  id       Int       @id @default(autoincrement())
-  name     String
-  expenses Expense[]
+  id             Int       @id @default(autoincrement())
+  /// Tenant. Set automatically by the Prisma tenant extension (src/lib/prisma.ts) — never by callers.
+  organizationId Int       @default(0)
+  name           String
+  expenses       Expense[]
+
+  @@index([organizationId])
 }
 
 model Expense {
-  id          Int      @id @default(autoincrement())
-  number      String   @unique // e.g. "EXP1001"
-  title       String   @default("")
-  expenseDate DateTime
-  expenseType String   @default("global") // 'global' | 'rentout'
+  id             Int      @id @default(autoincrement())
+  /// Tenant. Set automatically by the Prisma tenant extension (src/lib/prisma.ts) — never by callers.
+  organizationId Int      @default(0)
+  number         String   @unique // e.g. "EXP1001"
+  title          String   @default("")
+  expenseDate    DateTime
+  expenseType    String   @default("global") // 'global' | 'rentout'
 
   categoryId Int?
   category   ExpenseCategory? @relation(fields: [categoryId], references: [id])
@@ -562,6 +673,8 @@ model Expense {
   rentout   Rentout? @relation(fields: [rentoutId], references: [id])
 
   bills ExpenseBill[]
+
+  @@index([organizationId])
 }
 
 model ExpenseBill {
@@ -576,11 +689,13 @@ model ExpenseBill {
 /// §3.1 Notification generation is event-driven — inserted at the moment a Payment/refund/
 /// delivery/receipt/rent-start event fires, never authored directly by a user (§3.1).
 model Notification {
-  id          Int    @id @default(autoincrement())
-  type        String // 'payment_reminder' | 'refund_made' | 'assets_received' | 'assets_delivered' | 'rent_starting' | 'rent_payment_received'
-  category    String // 'rent' | 'payment'
-  title       String
-  description String
+  id             Int    @id @default(autoincrement())
+  /// Tenant. Set automatically by the Prisma tenant extension (src/lib/prisma.ts) — never by callers.
+  organizationId Int    @default(0)
+  type           String // 'payment_reminder' | 'refund_made' | 'assets_received' | 'assets_delivered' | 'rent_starting' | 'rent_payment_received'
+  category       String // 'rent' | 'payment'
+  title          String
+  description    String
 
   relatedRentoutId  String?
   relatedRentout    Rentout?  @relation(fields: [relatedRentoutId], references: [id])
@@ -595,26 +710,34 @@ model Notification {
   read      Boolean   @default(false)
   readAt    DateTime?
   createdAt DateTime  @default(now())
+
+  @@index([organizationId])
 }
 
 /// Minimal audit trail for refund/cancel actions (NFR §8). DB-only, no viewer UI yet.
 model AuditLog {
-  id         Int      @id @default(autoincrement())
-  action     String // 'refund' | 'cancel' | 'undo_refund'
-  rentoutId  String
-  userId     Int?
-  beforeJson String
-  afterJson  String
-  createdAt  DateTime @default(now())
+  id             Int      @id @default(autoincrement())
+  /// Tenant. Set automatically by the Prisma tenant extension (src/lib/prisma.ts) — never by callers.
+  organizationId Int      @default(0)
+  action         String // 'refund' | 'cancel' | 'undo_refund'
+  rentoutId      String
+  userId         Int?
+  beforeJson     String
+  afterJson      String
+  createdAt      DateTime @default(now())
+
+  @@index([organizationId])
 }
 
 model Task {
-  id          Int       @id @default(autoincrement())
-  title       String
-  description String?
-  status      String    @default("todo") // 'todo' | 'in_progress' | 'done'
-  priority    String    @default("medium") // 'low' | 'medium' | 'high'
-  dueDate     DateTime?
+  id             Int       @id @default(autoincrement())
+  /// Tenant. Set automatically by the Prisma tenant extension (src/lib/prisma.ts) — never by callers.
+  organizationId Int       @default(0)
+  title          String
+  description    String?
+  status         String    @default("todo") // 'todo' | 'in_progress' | 'done'
+  priority       String    @default("medium") // 'low' | 'medium' | 'high'
+  dueDate        DateTime?
 
   assignedToId Int?
   assignedTo   User?    @relation("TaskAssignee", fields: [assignedToId], references: [id])
@@ -631,4 +754,5 @@ model Task {
 
   @@index([dueDate])
   @@index([status])
+  @@index([organizationId])
 }

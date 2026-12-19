@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import clsx from "clsx";
+import { PRODUCT, ROLE_LABEL, type Permission } from "@aeoncare/shared";
 import { useNotifications } from "../../hooks/useNotifications.js";
+import { initials, useAuth } from "../../state/authStore.js";
 
 /* ---------- icons (18px, stroke) ---------- */
 
@@ -47,6 +49,8 @@ interface Leaf {
   label: string;
   icon: ReactNode;
   badge?: string;
+  /** hidden from roles without this permission */
+  needs?: Permission;
 }
 interface Group {
   key: string;
@@ -84,15 +88,15 @@ const MENU: Entry[] = [
       { to: "/inventory/returns", label: "Return Orders", icon: I.returns },
     ],
   },
-  { to: "/expenses", label: "Expenses", icon: I.expenses },
+  { to: "/expenses", label: "Expenses", icon: I.expenses, needs: "expenses.view" },
   {
     key: "reports",
     label: "Reports",
     icon: I.reports,
     children: [
-      { to: "/reports/rent", label: "Rent reports", icon: I.trend },
-      { to: "/reports/profit-loss", label: "Profit & Loss", icon: I.trend, badge: "NEW" },
-      { to: "/reports/asset-performance", label: "Asset performance", icon: I.trend },
+      { to: "/reports/rent", label: "Rent reports", icon: I.trend, needs: "reports.view" },
+      { to: "/reports/profit-loss", label: "Profit & Loss", icon: I.trend, badge: "NEW", needs: "reports.view" },
+      { to: "/reports/asset-performance", label: "Asset performance", icon: I.trend, needs: "reports.view" },
     ],
   },
   { to: "/tasks", label: "Tasks", icon: I.tasks },
@@ -110,9 +114,20 @@ export function Sidebar({ collapsed, onToggleCollapsed }: { collapsed: boolean; 
   const navigate = useNavigate();
   const [query, setQuery] = useState("");
   const { data } = useNotifications({}, { refetchInterval: 30000 });
+  const { me, can } = useAuth();
+  const menu = useMemo(
+    () =>
+      MENU.flatMap<Entry>((e) => {
+        if (!isGroup(e)) return !e.needs || can(e.needs) ? [e] : [];
+        const kids = e.children.filter((c) => !c.needs || can(c.needs));
+        return kids.length ? [{ ...e, children: kids }] : [];
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [me?.user.role],
+  );
   const unread = data?.unreadCount ?? 0;
 
-  const activeGroup = MENU.find((e) => isGroup(e) && e.children.some((c) => pathMatches(pathname, c.to))) as Group | undefined;
+  const activeGroup = menu.find((e) => isGroup(e) && e.children.some((c) => pathMatches(pathname, c.to))) as Group | undefined;
   const [open, setOpen] = useState<Record<string, boolean>>(() => (activeGroup ? { [activeGroup.key]: true } : {}));
 
   // Opening a page inside a group expands that group.
@@ -122,14 +137,14 @@ export function Sidebar({ collapsed, onToggleCollapsed }: { collapsed: boolean; 
 
   const q = query.trim().toLowerCase();
   const visible = useMemo(() => {
-    if (!q) return MENU;
-    return MENU.flatMap<Entry>((e) => {
+    if (!q) return menu;
+    return menu.flatMap<Entry>((e) => {
       if (!isGroup(e)) return e.label.toLowerCase().includes(q) ? [e] : [];
       if (e.label.toLowerCase().includes(q)) return [e];
       const kids = e.children.filter((c) => c.label.toLowerCase().includes(q));
       return kids.length ? [{ ...e, children: kids }] : [];
     });
-  }, [q]);
+  }, [q, menu]);
 
   const settingsActive = pathMatches(pathname, "/settings");
 
@@ -143,8 +158,15 @@ export function Sidebar({ collapsed, onToggleCollapsed }: { collapsed: boolean; 
     >
       {/* brand + utilities */}
       <div className={clsx("flex items-center gap-2 px-3 pb-2 pt-3", collapsed && "flex-col")}>
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-xs font-bold text-white">AC</div>
-        {!collapsed && <span className="min-w-0 flex-1 truncate text-sm font-bold text-primary">AeonCare</span>}
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-xs font-bold text-white" title={me?.organization.name}>
+          {initials(me?.organization.name ?? PRODUCT.name)}
+        </div>
+        {!collapsed && (
+          <span className="min-w-0 flex-1 leading-tight">
+            <span className="block truncate text-sm font-bold text-primary">{me?.organization.name}</span>
+            <span className="block truncate text-[10px] font-medium uppercase tracking-wide text-slate-400">{PRODUCT.name}</span>
+          </span>
+        )}
         <button
           type="button"
           onClick={() => navigate("/notifications")}
@@ -216,8 +238,8 @@ export function Sidebar({ collapsed, onToggleCollapsed }: { collapsed: boolean; 
         </ul>
       </div>
 
-      {/* settings */}
-      <div className="border-t border-line p-2">
+      {/* settings + account */}
+      <div className="space-y-1.5 border-t border-line p-2">
         <NavLink
           to="/settings"
           title="Settings"
@@ -235,8 +257,64 @@ export function Sidebar({ collapsed, onToggleCollapsed }: { collapsed: boolean; 
             </>
           )}
         </NavLink>
+        <AccountMenu collapsed={collapsed} />
       </div>
     </nav>
+  );
+}
+
+function AccountMenu({ collapsed }: { collapsed: boolean }) {
+  const { me, signOut } = useAuth();
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  if (!me) return null;
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        title={`${me.user.name} · ${ROLE_LABEL[me.user.role]}`}
+        className={clsx("flex w-full items-center gap-2.5 rounded-lg px-1.5 py-1.5 text-left hover:bg-background", collapsed && "justify-center")}
+      >
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#E3F6EF] text-[11px] font-bold text-[#1F7A5A]">{initials(me.user.name)}</span>
+        {!collapsed && (
+          <span className="min-w-0 flex-1 leading-tight">
+            <span className="block truncate text-[13px] font-semibold text-ink">{me.user.name}</span>
+            <span className="block truncate text-[11px] text-muted">{ROLE_LABEL[me.user.role]}</span>
+          </span>
+        )}
+      </button>
+      {open ? (
+        <>
+          <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
+          <div className="absolute bottom-full left-0 z-50 mb-1 w-56 rounded-lg border border-line bg-surface p-1 shadow-lg">
+            <p className="truncate px-3 py-2 text-xs text-muted">{me.user.email}</p>
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                navigate("/settings/business");
+              }}
+              className="block w-full rounded-md px-3 py-2 text-left text-sm text-ink hover:bg-background"
+            >
+              Profile & password
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                setOpen(false);
+                await signOut();
+                navigate("/login", { replace: true });
+              }}
+              className="block w-full rounded-md px-3 py-2 text-left text-sm font-semibold text-coral hover:bg-coral/10"
+            >
+              Sign out
+            </button>
+          </div>
+        </>
+      ) : null}
+    </div>
   );
 }
 

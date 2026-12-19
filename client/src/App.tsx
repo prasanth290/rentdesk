@@ -1,4 +1,10 @@
-import { Routes, Route, Navigate } from "react-router-dom";
+import type { ReactNode } from "react";
+import { Routes, Route, Navigate, Outlet, useLocation } from "react-router-dom";
+import type { Permission } from "@aeoncare/shared";
+import { AuthProvider, useAuth } from "./state/authStore.js";
+import { ForgotPasswordPage, InvitePage, LoginPage, ResetPasswordPage, SetupPage, SignupPage } from "./pages/Auth/AuthPages.js";
+import { TeamPage } from "./pages/Settings/TeamPage.js";
+import { BusinessProfilePage } from "./pages/Settings/BusinessProfilePage.js";
 import { AppShell } from "./components/layout/AppShell.js";
 import { BranchProvider } from "./state/branchStore.js";
 import { DashboardPage } from "./pages/Dashboard/DashboardPage.js";
@@ -23,40 +29,78 @@ import { NotificationsPage } from "./pages/Notifications/NotificationsPage.js";
 import { ExpensesPage } from "./pages/Expenses/ExpensesPage.js";
 import { NewOrderPage } from "./pages/Rentouts/wizard/NewOrderPage.js";
 
+/** The app itself needs a signed-in user; others are sent to /login and come back afterwards. */
+function RequireAuth() {
+  const { me, loading } = useAuth();
+  const location = useLocation();
+  if (loading) {
+    return <div className="flex h-screen items-center justify-center text-sm text-muted">Loading…</div>;
+  }
+  if (!me) return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
+  return (
+    <BranchProvider key={me.organization.id}>
+      <Outlet />
+    </BranchProvider>
+  );
+}
+
+/** Pages a role can't use show a short explanation instead (the server refuses the data anyway). */
+function Allow({ permission, children }: { permission: Permission; children: ReactNode }) {
+  const { can } = useAuth();
+  if (can(permission)) return <>{children}</>;
+  return (
+    <div className="mx-3 mt-3 rounded-xl border border-line bg-surface p-10 text-center">
+      <p className="text-base font-semibold text-ink">You don't have access to this page</p>
+      <p className="mt-1 text-sm text-muted">Your role doesn't include it. Ask your business owner or an admin if you need it.</p>
+    </div>
+  );
+}
+
 export default function App() {
   return (
-    <BranchProvider>
+    <AuthProvider>
       <Routes>
-        <Route path="/payments/:paymentId/receipt" element={<PaymentReceiptPage />} />
-        <Route element={<AppShell />}>
-          <Route path="/" element={<DashboardPage />} />
-          <Route path="/calendar" element={<CalendarPage />} />
-          <Route path="/assets" element={<AssetsPage />} />
-          <Route path="/assets/new" element={<AssetFormPage />} />
-          <Route path="/assets/:id/edit" element={<AssetFormPage />} />
-          <Route path="/rentouts" element={<RentoutsPage />} />
-          <Route path="/rentouts/new" element={<NewOrderPage key="rentout" type="rentout" />} />
-          <Route path="/rentouts/:id" element={<RentoutDetailPage basePath="/rentouts" />} />
-          <Route path="/quotations" element={<QuotationsPage />} />
-          <Route path="/quotations/new" element={<NewOrderPage key="quotation" type="quotation" />} />
-          <Route path="/quotations/:id" element={<RentoutDetailPage basePath="/quotations" />} />
-          <Route path="/payments" element={<PaymentsPage />} />
-          <Route path="/inventory" element={<Navigate to="/inventory/stock" replace />} />
-          <Route path="/inventory/:section" element={<InventoryPage />} />
-          <Route path="/customers" element={<CustomersPage />} />
-          <Route path="/customers/new" element={<CustomerFormPage />} />
-          <Route path="/customers/:id/edit" element={<CustomerFormPage />} />
-          <Route path="/expenses" element={<ExpensesPage />} />
-          <Route path="/notifications" element={<NotificationsPage />} />
-          <Route path="/reports/rent" element={<RentReportsPage />} />
-          <Route path="/reports/profit-loss" element={<ProfitLossPage />} />
-          <Route path="/reports/asset-performance" element={<AssetPerformancePage />} />
-          <Route path="/tasks" element={<TasksPage />} />
-          <Route path="/settings" element={<SettingsPage />} />
-          <Route path="/settings/:kind" element={<SettingsListPage />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/signup" element={<SignupPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
+        <Route path="/invite/:token" element={<InvitePage />} />
+        <Route path="/setup/:token" element={<SetupPage />} />
+        <Route element={<RequireAuth />}>
+          <Route path="/payments/:paymentId/receipt" element={<PaymentReceiptPage />} />
+          <Route element={<AppShell />}>
+            <Route path="/" element={<DashboardPage />} />
+            <Route path="/calendar" element={<CalendarPage />} />
+            <Route path="/assets" element={<AssetsPage />} />
+            <Route path="/assets/new" element={<Allow permission="assets.edit"><AssetFormPage /></Allow>} />
+            <Route path="/assets/:id/edit" element={<Allow permission="assets.edit"><AssetFormPage /></Allow>} />
+            <Route path="/rentouts" element={<RentoutsPage />} />
+            <Route path="/rentouts/new" element={<Allow permission="rentals.edit"><NewOrderPage key="rentout" type="rentout" /></Allow>} />
+            <Route path="/rentouts/:id" element={<RentoutDetailPage basePath="/rentouts" />} />
+            <Route path="/quotations" element={<QuotationsPage />} />
+            <Route path="/quotations/new" element={<Allow permission="rentals.edit"><NewOrderPage key="quotation" type="quotation" /></Allow>} />
+            <Route path="/quotations/:id" element={<RentoutDetailPage basePath="/quotations" />} />
+            <Route path="/payments" element={<PaymentsPage />} />
+            <Route path="/inventory" element={<Navigate to="/inventory/stock" replace />} />
+            <Route path="/inventory/:section" element={<InventoryPage />} />
+            <Route path="/customers" element={<CustomersPage />} />
+            <Route path="/customers/new" element={<Allow permission="customers.edit"><CustomerFormPage /></Allow>} />
+            <Route path="/customers/:id/edit" element={<Allow permission="customers.edit"><CustomerFormPage /></Allow>} />
+            <Route path="/expenses" element={<Allow permission="expenses.view"><ExpensesPage /></Allow>} />
+            <Route path="/notifications" element={<NotificationsPage />} />
+            <Route path="/reports/rent" element={<Allow permission="reports.view"><RentReportsPage /></Allow>} />
+            <Route path="/reports/profit-loss" element={<Allow permission="reports.view"><ProfitLossPage /></Allow>} />
+            <Route path="/reports/asset-performance" element={<Allow permission="reports.view"><AssetPerformancePage /></Allow>} />
+            <Route path="/tasks" element={<TasksPage />} />
+            <Route path="/settings" element={<SettingsPage />} />
+            <Route path="/settings/team" element={<Allow permission="team.manage"><TeamPage /></Allow>} />
+            <Route path="/settings/business" element={<BusinessProfilePage />} />
+            <Route path="/settings/users" element={<Navigate to="/settings/team" replace />} />
+            <Route path="/settings/:kind" element={<Allow permission="settings.manage"><SettingsListPage /></Allow>} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Route>
         </Route>
       </Routes>
-    </BranchProvider>
+    </AuthProvider>
   );
 }
