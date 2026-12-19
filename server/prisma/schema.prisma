@@ -100,21 +100,23 @@ model Brand {
 }
 
 model User {
-  id               Int         @id @default(autoincrement())
+  id               Int               @id @default(autoincrement())
   /// Tenant. Set automatically by the Prisma tenant extension (src/lib/prisma.ts) — never by callers.
-  organizationId   Int         @default(0)
+  organizationId   Int               @default(0)
   name             String
-  role             String      @default("staff") // owner | admin | manager | staff | driver (see shared/src/auth.ts)
-  email            String?     @unique // login; null for staff without a login (e.g. drivers who don't use the app)
+  role             String            @default("staff") // owner | admin | manager | staff | driver (see shared/src/auth.ts)
+  email            String?           @unique // login; null for staff without a login (e.g. drivers who don't use the app)
   passwordHash     String?
-  active           Boolean     @default(true)
+  active           Boolean           @default(true)
   lastLoginAt      DateTime?
   sessions         Session[]
   authTokens       AuthToken[]
-  createdRentouts  Rentout[]   @relation("CreatedBy")
-  assignedRentouts Rentout[]   @relation("AssignedTo")
+  createdRentouts  Rentout[]         @relation("CreatedBy")
+  assignedRentouts Rentout[]         @relation("AssignedTo")
+  driverRentouts   Rentout[]         @relation("Driver")
+  handovers        RentoutHandover[] @relation("HandoverBy")
   expenses         Expense[]
-  payments         Payment[]   @relation("PaymentCreatedBy")
+  payments         Payment[]         @relation("PaymentCreatedBy")
 
   adjustmentOrders       AdjustmentOrder[]
   transferFromOrders     TransferOrder[]   @relation("TransferFromResponsible")
@@ -509,6 +511,9 @@ model Rentout {
 
   assignedToId Int?
   assignedTo   User? @relation("AssignedTo", fields: [assignedToId], references: [id])
+  /// Who delivers and collects the equipment (Phase 6 driver app).
+  driverId     Int?
+  driver       User? @relation("Driver", fields: [driverId], references: [id])
   createdById  Int?
   createdBy    User? @relation("CreatedBy", fields: [createdById], references: [id])
 
@@ -551,10 +556,30 @@ model Rentout {
   payments      Payment[]
   expenses      Expense[]
   documents     RentoutDocument[]
+  handovers     RentoutHandover[]
   notifications Notification[]
   tasks         Task[]
 
   @@index([organizationId])
+}
+
+/// One delivery or pickup done at the customer's door: who received it, signature, photos.
+model RentoutHandover {
+  id             Int      @id @default(autoincrement())
+  rentoutId      String
+  rentout        Rentout  @relation(fields: [rentoutId], references: [id], onDelete: Cascade)
+  kind           String // 'delivery' | 'pickup'
+  resultStatus   String // rentout status after this handover
+  receivedBy     String?
+  note           String?
+  signatureUrl   String?
+  photoUrls      String   @default("[]") // JSON array of /uploads/... paths
+  collectedCents Int      @default(0)
+  createdById    Int?
+  createdBy      User?    @relation("HandoverBy", fields: [createdById], references: [id])
+  createdAt      DateTime @default(now())
+
+  @@index([rentoutId])
 }
 
 model RentoutDocument {

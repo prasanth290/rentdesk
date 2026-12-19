@@ -43,6 +43,12 @@ export const api = {
     if (!res.ok) await fail(res, "Upload failed", path);
     return res.json() as Promise<T>;
   },
+  /** POST a prepared multipart form (several files plus text fields). */
+  form: async <T>(path: string, form: FormData): Promise<T> => {
+    const res = await fetch(`${BASE}${path}`, { method: "POST", body: form });
+    if (!res.ok) await fail(res, "Upload failed", path);
+    return res.json() as Promise<T>;
+  },
 };
 
 export function buildQuery<T extends object>(params: T): string {

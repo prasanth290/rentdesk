@@ -16,6 +16,7 @@ function toArray(value: unknown): unknown[] {
 export const rentoutDetailsInputSchema = z.object({
   customerId: z.number().int(),
   assignedToId: z.number().int().nullable().optional(),
+  driverId: z.number().int().nullable().optional(),
   rentoutMethod: z.enum(RENTOUT_METHODS).default("day_hour"),
   transportDate: z.string().nullable().optional(),
   transportType: z.string().nullable().optional(),

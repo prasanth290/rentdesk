@@ -1,0 +1,11 @@
+{
+  "name": "RentDesk",
+  "short_name": "RentDesk",
+  "description": "Rental management for equipment businesses",
+  "start_url": "/driver",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#EEF2F7",
+  "theme_color": "#13305A",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

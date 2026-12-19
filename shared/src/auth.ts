@@ -35,6 +35,7 @@ export const PERMISSIONS = [
   "rentals.cancel", // cancel / refund flows
   "payments.record",
   "payments.modify", // edit or delete a recorded payment
+  "deliveries.handle", // mark deliveries and pickups done (drivers: only jobs assigned to them)
   "customers.edit",
   "assets.edit",
   "inventory.edit",
@@ -51,9 +52,9 @@ const ALL = [...PERMISSIONS];
 export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   owner: ALL,
   admin: ALL.filter((p) => p !== "org.manage"),
-  manager: ["rentals.edit", "rentals.cancel", "payments.record", "customers.edit", "assets.edit", "inventory.edit", "expenses.view", "expenses.edit", "reports.view"],
-  staff: ["rentals.edit", "payments.record", "customers.edit"],
-  driver: ["payments.record"],
+  manager: ["deliveries.handle", "rentals.edit", "rentals.cancel", "payments.record", "customers.edit", "assets.edit", "inventory.edit", "expenses.view", "expenses.edit", "reports.view"],
+  staff: ["deliveries.handle", "rentals.edit", "payments.record", "customers.edit"],
+  driver: ["deliveries.handle", "payments.record"],
 };
 
 export function can(role: Role | string | null | undefined, permission: Permission): boolean {
@@ -95,4 +96,54 @@ export interface TeamMemberDTO {
   invitePending: boolean;
   lastLoginAt: string | null;
   isYou: boolean;
+}
+
+// ---------------------------------------------------------------------------
+// Driver app (Phase 6)
+
+export type JobKind = "delivery" | "pickup";
+
+export interface DriverJobDTO {
+  rentoutId: string;
+  kind: JobKind;
+  /** Day the job is due (UTC-midnight Kolkata day, ISO). */
+  dueDate: string;
+  /** Due before the day being viewed and still not done. */
+  late: boolean;
+  status: string;
+  customerName: string;
+  customerMobile: string | null;
+  address: string | null;
+  transportType: string | null;
+  itemCount: number;
+  itemsSummary: string;
+  balanceDueCents: number;
+  driverId: number | null;
+  driverName: string | null;
+  branchName: string;
+}
+
+export interface HandoverDTO {
+  id: number;
+  kind: JobKind;
+  resultStatus: string;
+  receivedBy: string | null;
+  note: string | null;
+  signatureUrl: string | null;
+  photoUrls: string[];
+  collectedCents: number;
+  createdByName: string | null;
+  createdAt: string;
+}
+
+export interface DriverJobDetailDTO extends DriverJobDTO {
+  notes: string | null;
+  rentFrom: string;
+  rentTo: string;
+  grandTotalCents: number;
+  paidCents: number;
+  depositDueCents: number;
+  depositedCents: number;
+  items: { id: number; assetName: string; qty: number; serialNo: string | null; comment: string | null }[];
+  handovers: HandoverDTO[];
 }

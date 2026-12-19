@@ -108,6 +108,7 @@ const RULES: { methods: string; path: RegExp; permission: Permission | null }[] 
   { methods: "POST", path: /^\/api\/notifications\//, permission: null },
   { methods: "PATCH", path: /^\/api\/notifications\//, permission: null },
   { methods: "PATCH", path: /^\/api\/tasks\/\d+$/, permission: null }, // anyone can tick off a task
+  { methods: "*", path: /^\/api\/driver(\/|$)/, permission: "deliveries.handle" },
   { methods: "PATCH DELETE", path: /^\/api\/payments\//, permission: "payments.modify" },
   { methods: "POST", path: /^\/api\/payments\/\d+\/undo$/, permission: "payments.modify" },
   { methods: "POST", path: /^\/api\/rentouts\/[^/]+\/payments\/refund$/, permission: "rentals.cancel" },

@@ -244,6 +244,8 @@ export interface RentoutDTO {
   customerMobile?: string | null;
   assignedToId: number | null;
   assignedToName?: string | null;
+  driverId: number | null;
+  driverName?: string | null;
   createdById: number | null;
   createdByName?: string | null;
   status: BookingStatus;

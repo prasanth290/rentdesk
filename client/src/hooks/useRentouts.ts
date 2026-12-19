@@ -46,12 +46,14 @@ function useInvalidateRentout(id?: string) {
     queryClient.invalidateQueries({ queryKey: ["rentouts"] });
     if (id) queryClient.invalidateQueries({ queryKey: ["rentout", id] });
     queryClient.invalidateQueries({ queryKey: ["available-assets"] });
+    queryClient.invalidateQueries({ queryKey: ["driver"] });
   };
 }
 
 export interface RentoutDetailsInput {
   customerId: number;
   assignedToId?: number | null;
+  driverId?: number | null;
   rentoutMethod: RentoutMethod;
   transportDate?: string | null;
   transportType?: string | null;

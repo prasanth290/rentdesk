@@ -30,6 +30,7 @@ function assertTransitionAllowed(current: BookingStatus, next: BookingStatus) {
 const detailInclude = {
   customer: true,
   assignedTo: true,
+  driver: true,
   createdBy: true,
   branch: true,
   lineItems: { include: { asset: true } },
@@ -82,6 +83,8 @@ function toRentoutDTO(r: RentoutWithRelations): RentoutDTO {
     customerMobile: r.customer.mobile,
     assignedToId: r.assignedToId,
     assignedToName: r.assignedTo?.name ?? null,
+    driverId: r.driverId,
+    driverName: r.driver?.name ?? null,
     createdById: r.createdById,
     createdByName: r.createdBy?.name ?? null,
     status: r.status as BookingStatus,
@@ -199,6 +202,7 @@ export async function getRentoutById(id: string): Promise<RentoutDTO | null> {
 export interface RentoutDetailsInput {
   customerId: number;
   assignedToId?: number | null;
+  driverId?: number | null;
   rentoutMethod: RentoutMethod;
   transportDate?: string | null;
   transportType?: string | null;
@@ -263,6 +267,7 @@ export async function updateRentoutDetails(
     data: {
       ...(input.customerId !== undefined ? { customerId: input.customerId } : {}),
       ...(input.assignedToId !== undefined ? { assignedToId: input.assignedToId } : {}),
+      ...(input.driverId !== undefined ? { driverId: input.driverId } : {}),
       ...(input.rentoutMethod !== undefined ? { rentoutMethod: input.rentoutMethod } : {}),
       ...(input.transportDate !== undefined ? { transportDate: input.transportDate ? new Date(input.transportDate) : null } : {}),
       ...(input.transportType !== undefined ? { transportType: input.transportType } : {}),

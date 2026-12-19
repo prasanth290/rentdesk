@@ -14,6 +14,12 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     res.status(404).json({ error: "A linked record was not found" });
     return;
   }
+  // Upload limits (file too big, too many files).
+  if (err?.name === "MulterError") {
+    const message = err.code === "LIMIT_FILE_SIZE" ? "That photo is too large (10 MB max)" : err.code === "LIMIT_FILE_COUNT" || err.code === "LIMIT_UNEXPECTED_FILE" ? "Too many photos attached" : "Upload failed";
+    res.status(400).json({ error: message });
+    return;
+  }
   const status = typeof err?.status === "number" ? err.status : 500;
   if (status >= 500) {
     console.error(err);

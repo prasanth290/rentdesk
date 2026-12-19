@@ -5,6 +5,7 @@ import { errorHandler } from "./middleware/errorHandler.js";
 import { authorize, requireAuth } from "./middleware/auth.js";
 import authRouter from "./routes/auth.routes.js";
 import { orgRouter, teamRouter } from "./routes/team.routes.js";
+import driverRouter from "./routes/driver.routes.js";
 import branchesRouter from "./routes/branches.routes.js";
 import categoriesRouter from "./routes/categories.routes.js";
 import brandsRouter from "./routes/brands.routes.js";
@@ -67,5 +68,6 @@ app.use("/api/tasks", tasksRouter);
 app.use("/api/settings", lookupsRouter);
 app.use("/api/team", teamRouter);
 app.use("/api/org", orgRouter);
+app.use("/api/driver", driverRouter);
 
 app.use(errorHandler);

@@ -28,6 +28,7 @@ import { CustomersPage } from "./pages/Customers/CustomersPage.js";
 import { NotificationsPage } from "./pages/Notifications/NotificationsPage.js";
 import { ExpensesPage } from "./pages/Expenses/ExpensesPage.js";
 import { NewOrderPage } from "./pages/Rentouts/wizard/NewOrderPage.js";
+import { DriverAccountPage, DriverJobPage, DriverJobsPage } from "./pages/Driver/DriverPages.js";
 
 /** The app itself needs a signed-in user; others are sent to /login and come back afterwards. */
 function RequireAuth() {
@@ -37,6 +38,8 @@ function RequireAuth() {
     return <div className="flex h-screen items-center justify-center text-sm text-muted">Loading…</div>;
   }
   if (!me) return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
+  // Drivers get the phone app only; the office screens aren't theirs.
+  if (me.user.role === "driver" && !location.pathname.startsWith("/driver")) return <Navigate to="/driver" replace />;
   return (
     <BranchProvider key={me.organization.id}>
       <Outlet />
@@ -68,6 +71,9 @@ export default function App() {
         <Route path="/setup/:token" element={<SetupPage />} />
         <Route element={<RequireAuth />}>
           <Route path="/payments/:paymentId/receipt" element={<PaymentReceiptPage />} />
+          <Route path="/driver" element={<Allow permission="deliveries.handle"><DriverJobsPage /></Allow>} />
+          <Route path="/driver/account" element={<DriverAccountPage />} />
+          <Route path="/driver/:id" element={<Allow permission="deliveries.handle"><DriverJobPage /></Allow>} />
           <Route element={<AppShell />}>
             <Route path="/" element={<DashboardPage />} />
             <Route path="/calendar" element={<CalendarPage />} />
