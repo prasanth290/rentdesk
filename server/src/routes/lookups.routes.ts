@@ -2,6 +2,8 @@
  * Settings: simple named lists (branches, asset categories, brands, customer categories,
  * expense categories, users). Rename/add everywhere; delete only when nothing uses the entry.
  */
+import { assertWithinLimit } from "../services/billing.service.js";
+import { currentTenant } from "../lib/tenant.js";
 import { Router } from "express";
 import { z } from "zod";
 import { LOOKUP_KINDS, type LookupItemDTO, type LookupKind } from "@aeoncare/shared";
@@ -26,7 +28,10 @@ const KINDS: Record<LookupKind, Kind> = {
       (await prisma.branch.findMany({ orderBy: { name: "asc" }, include: { _count: { select: { rentouts: true, stocks: { where: { quantity: { gt: 0 } } }, customers: true } } } })).map(
         (b) => ({ id: b.id, name: b.name, usage: b._count.rentouts + b._count.stocks + b._count.customers }),
       ),
-    create: (name) => prisma.branch.create({ data: { name } }),
+    create: async (name) => {
+      await assertWithinLimit(currentTenant().organizationId, "branch");
+      return prisma.branch.create({ data: { name } });
+    },
     update: (id, name) => prisma.branch.update({ where: { id }, data: { name } }),
     remove: (id) => prisma.$transaction([prisma.stock.deleteMany({ where: { branchId: id, quantity: 0 } }), prisma.branch.delete({ where: { id } })]),
     usage: async (id) => {

@@ -5,7 +5,8 @@ import { prisma } from "../lib/prisma.js";
 import { HttpError } from "../lib/httpError.js";
 import { hashPassword, hashToken, newToken, verifyPassword } from "../lib/password.js";
 import { runAsSystem, runAsTenant } from "../lib/tenant.js";
-import { endSession, loadAuth, startSession } from "../middleware/auth.js";
+import { endSession, isPlatformAdmin, loadAuth, startSession } from "../middleware/auth.js";
+import { accessFor } from "../services/billing.service.js";
 import { sendPasswordResetEmail, sendWelcomeEmail } from "../lib/mailer.js";
 
 const router = Router();
@@ -66,7 +67,8 @@ async function me(userId: number): Promise<MeDTO> {
     const org = await prisma.organization.findUniqueOrThrow({ where: { id: u.organizationId } });
     const role = u.role as Role;
     return {
-      user: { id: u.id, name: u.name, email: u.email ?? "", role },
+      user: { id: u.id, name: u.name, email: u.email ?? "", role, isPlatformAdmin: isPlatformAdmin(u.email) },
+      access: await accessFor(org.id),
       organization: {
         id: org.id,
         name: org.name,
@@ -77,6 +79,7 @@ async function me(userId: number): Promise<MeDTO> {
         phone: org.phone,
         email: org.email,
         gstNumber: org.gstNumber,
+        nextPlan: org.nextPlan,
         plan: org.plan,
         trialEndsAt: org.trialEndsAt ? org.trialEndsAt.toISOString() : null,
       },

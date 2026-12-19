@@ -82,7 +82,9 @@ export type Industry = (typeof INDUSTRIES)[number]["id"];
 export const PASSWORD_MIN = 8;
 
 export interface MeDTO {
-  user: { id: number; name: string; email: string; role: Role };
+  user: { id: number; name: string; email: string; role: Role; isPlatformAdmin: boolean };
+  /** Subscription state: drives the trial/grace/read-only banner. */
+  access: import("./billing.js").AccessState;
   organization: {
     id: number;
     name: string;
@@ -93,6 +95,8 @@ export interface MeDTO {
     phone: string | null;
     email: string | null;
     gstNumber: string | null;
+    /** A paid plan chosen to start at the end of the trial / current period. */
+    nextPlan: string | null;
     plan: string;
     trialEndsAt: string | null;
   };

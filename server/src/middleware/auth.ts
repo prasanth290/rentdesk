@@ -1,3 +1,4 @@
+import { accessFor } from "../services/billing.service.js";
 import type { NextFunction, Request, Response } from "express";
 import { can, type Permission, type Role } from "@aeoncare/shared";
 import { prisma } from "../lib/prisma.js";
@@ -103,6 +104,8 @@ const RULES: { methods: string; path: RegExp; permission: Permission | null }[] 
   { methods: "GET", path: /^\/api\/expenses(\/|$)/, permission: "expenses.view" },
   { methods: "GET", path: /^\/api\/team(\/|$)/, permission: "team.manage" },
   { methods: "GET", path: /^\/api\/settings\/users(\/|$)/, permission: "team.manage" },
+  { methods: "*", path: /^\/api\/billing(\/|$)/, permission: "org.manage" }, // billing: owner only
+  { methods: "*", path: /^\/api\/platform(\/|$)/, permission: null }, // product-owner admin; checked in the route
   { methods: "GET", path: /^\/api\/driver(\/|$)/, permission: "deliveries.handle" },
   { methods: "GET", path: /^\/api\/branches(\/|$)/, permission: null }, // names only; the shell needs them
   { methods: "GET", path: /./, permission: "office.view" }, // drivers can't read office data
@@ -149,4 +152,32 @@ export function authorize(req: Request, res: Response, next: NextFunction) {
 export function requirePermission(permission: Permission) {
   return (req: Request, res: Response, next: NextFunction) =>
     can(req.auth?.role, permission) ? next() : res.status(403).json({ error: "Your role doesn't allow this. Ask an owner or admin." });
+}
+
+/**
+ * When a business's trial or plan has ended (after the grace period) it is read-only: it can view and
+ * print everything but not change anything, until a plan is chosen. Mount after authorize.
+ */
+const ALWAYS_ALLOWED = /^\/api\/(auth|billing|platform|notifications)(\/|$)/;
+export async function enforceAccess(req: Request, res: Response, next: NextFunction) {
+  try {
+    if (req.method === "GET" || req.method === "HEAD" || !req.auth) return next();
+    const path = req.originalUrl.split("?")[0] ?? "";
+    if (ALWAYS_ALLOWED.test(path)) return next();
+    const access = await accessFor(req.auth.organizationId);
+    if (access.canWrite) return next();
+    res.status(402).json({
+      error: "Your plan has ended, so this account is read-only. Choose a plan in Settings → Billing to make changes again.",
+      code: "read_only",
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/** The product owner(s), by email, from PLATFORM_ADMIN_EMAILS (comma-separated). */
+export function isPlatformAdmin(email: string | null | undefined): boolean {
+  if (!email) return false;
+  const list = (process.env.PLATFORM_ADMIN_EMAILS ?? "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
+  return list.includes(email.toLowerCase());
 }

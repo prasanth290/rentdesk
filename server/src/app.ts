@@ -1,6 +1,8 @@
 import express from "express";
 import { errorHandler } from "./middleware/errorHandler.js";
-import { authorize, requireAuth } from "./middleware/auth.js";
+import { authorize, enforceAccess, requireAuth } from "./middleware/auth.js";
+import { billingRouter, billingWebhook } from "./routes/billing.routes.js";
+import { platformRouter } from "./routes/platform.routes.js";
 import authRouter from "./routes/auth.routes.js";
 import { orgRouter, teamRouter } from "./routes/team.routes.js";
 import driverRouter from "./routes/driver.routes.js";
@@ -33,13 +35,15 @@ export const app = express();
 
 // The client is served from the same origin (Vite proxy in dev), so no cross-origin access is needed.
 app.set("trust proxy", 1);
+// Razorpay webhook: public, verified by signature over the raw body, so it comes before JSON parsing.
+app.use("/api/billing/webhook", billingWebhook);
 app.use(express.json({ limit: "1mb" }));
 
 app.get("/api/health", (_req, res) => res.json({ ok: true }));
 app.use("/api/auth", authRouter);
 
 // Everything below needs a signed-in user and runs as that user's organisation.
-app.use("/api", requireAuth, authorize);
+app.use("/api", requireAuth, authorize, enforceAccess);
 // Uploaded files: only members of the business that owns them (see lib/storage.ts).
 app.use("/files", requireAuth, filesRouter);
 
@@ -68,5 +72,7 @@ app.use("/api/settings", lookupsRouter);
 app.use("/api/team", teamRouter);
 app.use("/api/org", orgRouter);
 app.use("/api/driver", driverRouter);
+app.use("/api/billing", billingRouter);
+app.use("/api/platform", platformRouter);
 
 app.use(errorHandler);

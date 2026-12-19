@@ -7,6 +7,7 @@ import { HttpError } from "../lib/httpError.js";
 import { runAsSystem } from "../lib/tenant.js";
 import { appUrl, issueToken } from "./auth.routes.js";
 import { emailConfigured, sendInviteEmail } from "../lib/mailer.js";
+import { assertWithinLimit } from "../services/billing.service.js";
 
 
 // ---------------------------------------------------------------------------
@@ -76,6 +77,7 @@ teamRouter.post("/", async (req, res, next) => {
     assertCanAssign(req.auth!.role, input.role);
     const address = input.email || null;
     if (address && (await emailTaken(address))) throw new HttpError(409, "This email already has an account");
+    if (address) await assertWithinLimit(req.auth!.organizationId, "user");
     const user = await prisma.user.create({ data: { name: input.name, role: input.role, email: address } });
     const link = address ? await inviteLink(user.id, req.auth!) : null;
     res.status(201).json({ member: (await toDTO([user.id], req.auth!.userId))[0], inviteLink: link, emailSent: !!link && emailConfigured() });
@@ -97,6 +99,7 @@ teamRouter.post("/:id/invite", async (req, res, next) => {
     const address = input.email ?? user.email;
     if (!address) throw new HttpError(400, "Enter an email address for the invite");
     if (await emailTaken(address, user.id)) throw new HttpError(409, "This email already has an account");
+    if (!user.email) await assertWithinLimit(req.auth!.organizationId, "user", { excludeUserId: user.id });
     if (address !== user.email) await prisma.user.update({ where: { id }, data: { email: address } });
     res.json({ member: (await toDTO([id], req.auth!.userId))[0], inviteLink: await inviteLink(id, req.auth!), emailSent: emailConfigured() });
   } catch (err) {
@@ -117,6 +120,7 @@ teamRouter.patch("/:id", async (req, res, next) => {
       throw new HttpError(400, "You can't change your own role or deactivate yourself");
     }
     if (input.role !== undefined || input.active !== undefined) assertCanAssign(actor.role, current, ...(input.role ? [input.role] : []));
+    if (input.active === true && !user.active && user.email) await assertWithinLimit(actor.organizationId, "user", { excludeUserId: id });
 
     // Keep at least one active owner who can sign in.
     const losingOwner = current === "owner" && ((input.role && input.role !== "owner") || input.active === false);

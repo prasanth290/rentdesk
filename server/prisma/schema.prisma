@@ -14,19 +14,30 @@ generator client {
 // ---------------------------------------------------------------------------
 
 model Organization {
-  id          Int       @id @default(autoincrement())
-  name        String
-  slug        String    @unique
-  industry    String    @default("general")
-  logoUrl     String?
+  id                 Int       @id @default(autoincrement())
+  name               String
+  slug               String    @unique
+  industry           String    @default("general")
+  logoUrl            String?
   /// Shown on receipts and documents.
-  address     String?
-  phone       String?
-  email       String?
-  gstNumber   String?
-  plan        String    @default("trial")
-  trialEndsAt DateTime?
-  createdAt   DateTime  @default(now())
+  address            String?
+  phone              String?
+  email              String?
+  gstNumber          String?
+  /// trial | free | starter | growth | business (see shared/src/billing.ts)
+  plan               String    @default("trial")
+  trialEndsAt        DateTime?
+  /// Billing (Razorpay). paidUntil = end of the last paid period.
+  billingCycle       String?
+  paidUntil          DateTime?
+  subscriptionId     String?   @unique
+  subscriptionStatus String?
+  nextPlan           String?
+  nextCycle          String?
+  cancelAtPeriodEnd  Boolean   @default(false)
+  /// Reminder emails already sent, e.g. "trial-3@2027-01-02" (so each goes once).
+  billingNotices     String    @default("")
+  createdAt          DateTime  @default(now())
 }
 
 /// Login session. The cookie holds a random token; only its SHA-256 hash is stored here.
@@ -785,4 +796,27 @@ model Task {
   @@index([dueDate])
   @@index([status])
   @@index([organizationId])
+}
+
+/// Billing history per business: payments, failures and plan changes (from Razorpay).
+model BillingEvent {
+  id             Int      @id @default(autoincrement())
+  /// Tenant. Set automatically by the Prisma tenant extension (src/lib/prisma.ts) — never by callers.
+  organizationId Int      @default(0)
+  /// Razorpay event id, so a webhook delivered twice is only applied once.
+  externalId     String?  @unique
+  type           String // charged | payment_failed | activated | cancelled | halted | plan_scheduled ...
+  amountPaise    Int      @default(0)
+  description    String
+  invoiceUrl     String?
+  createdAt      DateTime @default(now())
+
+  @@index([organizationId])
+}
+
+/// Product-wide key/value settings (not per business), e.g. Razorpay plan ids.
+model PlatformSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
 }

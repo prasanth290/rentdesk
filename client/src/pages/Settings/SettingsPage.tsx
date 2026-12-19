@@ -33,7 +33,7 @@ const CARDS: Card[] = [
     description: "Business profile, branches, GST rates and terms",
     tint: "#E3F0FD",
     icon: i("M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"),
-    chips: [{ label: "Profile", to: "business", needs: null }, { label: "Branches", to: "branches" }, { label: "GST rates" }, { label: "T&C" }],
+    chips: [{ label: "Profile", to: "business", needs: null }, { label: "Billing & plan", to: "billing", needs: "org.manage" }, { label: "Branches", to: "branches" }, { label: "GST rates" }, { label: "T&C" }],
   },
   {
     title: "Integrations",

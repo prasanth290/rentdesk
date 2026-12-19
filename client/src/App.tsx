@@ -29,6 +29,8 @@ import { NotificationsPage } from "./pages/Notifications/NotificationsPage.js";
 import { ExpensesPage } from "./pages/Expenses/ExpensesPage.js";
 import { NewOrderPage } from "./pages/Rentouts/wizard/NewOrderPage.js";
 import { DriverAccountPage, DriverJobPage, DriverJobsPage } from "./pages/Driver/DriverPages.js";
+import { BillingPage } from "./pages/Settings/BillingPage.js";
+import { PlatformPage } from "./pages/Platform/PlatformPage.js";
 
 /** The app itself needs a signed-in user; others are sent to /login and come back afterwards. */
 function RequireAuth() {
@@ -101,6 +103,8 @@ export default function App() {
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/settings/team" element={<Allow permission="team.manage"><TeamPage /></Allow>} />
             <Route path="/settings/business" element={<BusinessProfilePage />} />
+            <Route path="/settings/billing" element={<Allow permission="org.manage"><BillingPage /></Allow>} />
+            <Route path="/platform" element={<PlatformPage />} />
             <Route path="/settings/users" element={<Navigate to="/settings/team" replace />} />
             <Route path="/settings/:kind" element={<Allow permission="settings.manage"><SettingsListPage /></Allow>} />
             <Route path="*" element={<Navigate to="/" replace />} />

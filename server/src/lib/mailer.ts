@@ -117,3 +117,57 @@ export function sendWelcomeEmail(to: string, o: { name: string; businessName: st
     o.link,
   );
 }
+
+type BillingMail =
+  | { kind: "receipt"; name: string; plan: string; amountPaise: number; until: Date | null }
+  | { kind: "payment_failed"; name: string; plan: string }
+  | { kind: "trial_ending"; name: string; businessName: string; days: number }
+  | { kind: "grace_started"; name: string; businessName: string; readOnlyOn: Date }
+  | { kind: "read_only"; name: string; businessName: string };
+
+const rupees = (paise: number) => `₹${(paise / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+const longDate = (d: Date) => d.toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" });
+
+/** Subscription emails. The button always opens Settings → Billing. */
+export function sendBillingEmail(to: string, m: BillingMail) {
+  const link = `${(process.env.APP_URL ?? "http://localhost:5173").replace(/\/$/, "")}/settings/billing`;
+  const button = { label: "Open billing", url: link };
+  const footer = `You're receiving this because you own a ${PRODUCT.name} account.`;
+  switch (m.kind) {
+    case "receipt":
+      return send(to, `Payment received: ${m.plan}`, layout({
+        heading: "Thanks, payment received",
+        lines: [`Hi ${m.name},`, `We received ${rupees(m.amountPaise)} (including GST) for the ${m.plan}.`, m.until ? `Your plan is paid until ${longDate(m.until)}.` : ""].filter(Boolean),
+        button: { label: "View invoices", url: link },
+        footer,
+      }), "Billing receipt", link);
+    case "payment_failed":
+      return send(to, "Your subscription payment didn't go through", layout({
+        heading: "Payment failed",
+        lines: [`Hi ${m.name},`, `We couldn't collect the payment for the ${m.plan}. Razorpay will retry automatically.`, "To avoid interruption, check your UPI AutoPay or card, or choose another payment method on the billing page."],
+        button,
+        footer,
+      }), "Payment failed", link);
+    case "trial_ending":
+      return send(to, m.days === 0 ? `Your ${PRODUCT.name} trial ends today` : `Your ${PRODUCT.name} trial ends in ${m.days} days`, layout({
+        heading: m.days === 0 ? "Your free trial ends today" : `${m.days} days left in your trial`,
+        lines: [`Hi ${m.name},`, `Choose a plan to keep using ${PRODUCT.name} for ${m.businessName} without interruption. Plans start at ₹999/month including GST.`],
+        button: { label: "Choose a plan", url: link },
+        footer,
+      }), "Trial reminder", link);
+    case "grace_started":
+      return send(to, `Action needed: ${m.businessName} becomes read-only on ${longDate(m.readOnlyOn)}`, layout({
+        heading: "Your plan has ended",
+        lines: [`Hi ${m.name},`, `You can keep using everything until ${longDate(m.readOnlyOn)}. After that ${m.businessName} becomes read-only (you can still view and print) until a plan is chosen. Nothing is deleted.`],
+        button: { label: "Choose a plan", url: link },
+        footer,
+      }), "Grace period notice", link);
+    case "read_only":
+      return send(to, `${m.businessName} is now read-only`, layout({
+        heading: "Your account is read-only",
+        lines: [`Hi ${m.name},`, "Your data is safe and you can still view and print everything. Choose a plan to start adding and editing again."],
+        button: { label: "Choose a plan", url: link },
+        footer,
+      }), "Read-only notice", link);
+  }
+}

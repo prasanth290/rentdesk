@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Outlet } from "react-router-dom";
 import { Sidebar } from "./Sidebar.js";
+import { AccessBanner } from "./AccessBanner.js";
 
 const COLLAPSED_KEY = "aeoncare.sidebarCollapsed";
 
@@ -17,6 +18,7 @@ export function AppShell() {
     <div className="flex h-screen w-full overflow-hidden bg-background">
       <Sidebar collapsed={collapsed} onToggleCollapsed={toggle} />
       <main className="flex min-w-0 flex-1 flex-col overflow-y-auto">
+        <AccessBanner />
         <Outlet />
       </main>
     </div>

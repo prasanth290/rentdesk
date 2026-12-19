@@ -1,5 +1,6 @@
 import type { ErrorRequestHandler } from "express";
 import { ZodError } from "zod";
+import { HttpError } from "../lib/httpError.js";
 
 export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   if (err instanceof ZodError) {
@@ -20,6 +21,12 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     res.status(400).json({ error: message });
     return;
   }
+  // Our own errors carry messages written for the user, even when they're 5xx (e.g. "payments aren't set up").
+  if (err instanceof HttpError) {
+    if (err.status >= 500) console.error(`[http ${err.status}] ${err.message}`);
+    res.status(err.status).json({ error: err.message, ...(err.code ? { code: err.code } : {}) });
+    return;
+  }
   const status = typeof err?.status === "number" ? err.status : 500;
   if (status >= 500) {
     console.error(err);
@@ -27,5 +34,5 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     res.status(status).json({ error: "Something went wrong on our side. Please try again." });
     return;
   }
-  res.status(status).json({ error: err?.message ?? "Request failed" });
+  res.status(status).json({ error: err?.message ?? "Request failed", ...(typeof err?.code === "string" && !err.code.startsWith("P") ? { code: err.code } : {}) });
 };

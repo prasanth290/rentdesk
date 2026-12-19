@@ -301,6 +301,30 @@ function AccountMenu({ collapsed }: { collapsed: boolean }) {
             >
               Profile & password
             </button>
+            {me.permissions.includes("org.manage") ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  navigate("/settings/billing");
+                }}
+                className="block w-full rounded-md px-3 py-2 text-left text-sm text-ink hover:bg-background"
+              >
+                Billing &amp; plan
+              </button>
+            ) : null}
+            {me.user.isPlatformAdmin ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  navigate("/platform");
+                }}
+                className="block w-full rounded-md px-3 py-2 text-left text-sm text-ink hover:bg-background"
+              >
+                All businesses (admin)
+              </button>
+            ) : null}
             <button
               type="button"
               onClick={async () => {
