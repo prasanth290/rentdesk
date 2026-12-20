@@ -10,11 +10,11 @@ import "../src/env.js";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { S3Client, PutObjectCommand, HeadObjectCommand } from "@aws-sdk/client-s3";
-import { UPLOAD_DIR } from "../src/lib/storage.js";
+import { UPLOAD_DIR, s3Config } from "../src/lib/storage.js";
 
 const bucket = process.env.S3_BUCKET;
-if (!bucket) throw new Error("Set S3_BUCKET (and AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY) in server/.env first");
-const s3 = new S3Client({ region: process.env.S3_REGION || process.env.AWS_REGION || "ap-south-1" });
+if (!bucket) throw new Error("Set S3_BUCKET (and S3_ACCESS_KEY_ID / S3_SECRET_ACCESS_KEY) in server/.env first");
+const s3 = new S3Client(s3Config());
 const copy = process.argv.includes("--copy");
 const TYPES: Record<string, string> = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif", ".pdf": "application/pdf", ".txt": "text/plain" };
 

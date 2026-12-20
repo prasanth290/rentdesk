@@ -40,6 +40,11 @@ So testing never touches real business data.
    ```
 3. That user → **Security credentials** → **Create access key** → "Application running outside AWS" → keep the two values for step 4.
 
+**No AWS card yet? Use Supabase Storage for testing** (free, no card): supabase.com → new project
+→ **Storage → New bucket** (private) → **Project Settings → Storage → S3 Connection** → create an
+access key. Use its endpoint, region and keys in the table below. (Don't use the names
+`AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` on Vercel: Vercel reserves them.)
+
 ### 3. Code on GitHub
 
 Create a **private** repository and push this project to it (Claude can do the push once the empty repository exists and you're signed in to GitHub on this computer).
@@ -55,15 +60,17 @@ Create a **private** repository and push this project to it (Claude can do the p
    | `DATABASE_URL` | Neon test branch, pooled address |
    | `NODE_ENV` | `production` |
    | `S3_BUCKET` | your bucket name |
-   | `S3_REGION` | `ap-south-1` |
-   | `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` | from step 2.3 |
+   | `S3_REGION` | `ap-south-1` (Supabase: your project's region, e.g. `ap-south-1`) |
+   | `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | from step 2.3 (or Supabase's S3 access key) |
+   | `S3_ENDPOINT` | **Supabase only**: Project Settings → Storage → S3 Connection → Endpoint |
    | `CRON_SECRET` | any random string, 16+ characters |
    | `PLATFORM_ADMIN_EMAILS` | your email |
    | `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | Gmail app password (optional) |
    | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | `rzp_test_` keys (optional) |
    | `APP_URL` | optional; defaults to the Vercel address |
 
-4. **Deploy**. Database migrations run automatically on production deploys (not on preview deploys).
+4. **Deploy**. Variables only reach *new* builds: after adding or changing one, open
+   **Deployments → ⋯ → Redeploy**. Database migrations run automatically on production deploys (not on preview deploys).
 5. After the first deploy: **Settings → Cron Jobs** should list `/api/cron/run`. On the free (Hobby) plan it runs once a day; on Pro set the env var `CRON_SCHEDULE` to `*/15 * * * *` and redeploy.
 
 Vercel's Hobby plan is fine for testing, but it is for non-commercial use. Paying customers need Pro, or the AWS setup below.

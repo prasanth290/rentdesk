@@ -23,11 +23,23 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const UPLOAD_DIR = process.env.UPLOAD_DIR || path.resolve(HERE, path.basename(HERE) === "dist" ? ".." : "../..", "uploads");
 
 // ---------------------------------------------------------------------------
-// Amazon S3 (used when S3_BUCKET is set). Credentials come from AWS_ACCESS_KEY_ID /
-// AWS_SECRET_ACCESS_KEY, or from the server's IAM role on AWS.
+// S3 storage (used when S3_BUCKET is set): Amazon S3, or any S3-compatible service such as
+// Supabase Storage or Cloudflare R2 (set S3_ENDPOINT). Keys come from S3_ACCESS_KEY_ID /
+// S3_SECRET_ACCESS_KEY (Vercel reserves the AWS_* names), else the standard AWS chain
+// (AWS_ACCESS_KEY_ID…, or the server's IAM role on AWS).
 const S3_BUCKET = process.env.S3_BUCKET || "";
+export function s3Config() {
+  const endpoint = process.env.S3_ENDPOINT || undefined;
+  const id = process.env.S3_ACCESS_KEY_ID;
+  const secret = process.env.S3_SECRET_ACCESS_KEY;
+  return {
+    region: process.env.S3_REGION || process.env.AWS_REGION || "ap-south-1",
+    ...(endpoint ? { endpoint, forcePathStyle: true } : {}),
+    ...(id && secret ? { credentials: { accessKeyId: id, secretAccessKey: secret } } : {}),
+  };
+}
 let s3: S3Client | null = null;
-const s3Client = () => (s3 ??= new S3Client({ region: process.env.S3_REGION || process.env.AWS_REGION || "ap-south-1" }));
+const s3Client = () => (s3 ??= new S3Client(s3Config()));
 export const storageDriver = S3_BUCKET ? "s3" : "local";
 /** How long a signed link to open a file stays valid. */
 const LINK_SECONDS = 5 * 60;

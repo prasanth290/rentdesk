@@ -48,7 +48,14 @@ function prismaGenerate() {
 /** Apply database migrations. Uses DIRECT_URL, or Neon's direct address derived from a pooled one. */
 function migrate() {
   let url = process.env.DIRECT_URL || process.env.DATABASE_URL;
-  if (!url) throw new Error("DATABASE_URL is not set");
+  if (!url) {
+    console.error(
+      "\n[build] DATABASE_URL is not set for this deployment.\n" +
+        "        Vercel → Project → Settings → Environment Variables → add DATABASE_URL\n" +
+        "        (Neon pooled address), tick Production and Preview, Save, then Redeploy.\n",
+    );
+    process.exit(1);
+  }
   if (!process.env.DIRECT_URL) {
     const u = new URL(url);
     u.hostname = u.hostname.replace("-pooler", "");
