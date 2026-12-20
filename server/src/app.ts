@@ -30,6 +30,7 @@ import expenseCategoriesRouter from "./routes/expenseCategories.routes.js";
 import tasksRouter from "./routes/tasks.routes.js";
 import lookupsRouter from "./routes/lookups.routes.js";
 import { cronRouter } from "./routes/cron.routes.js";
+import { isProduction } from "./lib/runtime.js";
 
 
 export const app = express();
@@ -42,7 +43,7 @@ app.use((_req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "DENY");
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
-  if (process.env.NODE_ENV === "production") res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  if (isProduction) res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
   next();
 });
 // Razorpay webhook: public, verified by signature over the raw body, so it comes before JSON parsing.

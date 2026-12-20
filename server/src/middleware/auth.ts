@@ -4,6 +4,7 @@ import { can, type Permission, type Role } from "@aeoncare/shared";
 import { prisma } from "../lib/prisma.js";
 import { hashToken, newToken } from "../lib/password.js";
 import { enterTenant, runAsSystem } from "../lib/tenant.js";
+import { isProduction } from "../lib/runtime.js";
 
 export const SESSION_COOKIE = "rd_session";
 const SESSION_DAYS = 30;
@@ -38,7 +39,7 @@ export function readCookie(req: Request, name: string): string | null {
 }
 
 function cookieAttrs(maxAgeSeconds: number) {
-  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
+  const secure = isProduction ? "; Secure" : "";
   return `Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSeconds}${secure}`;
 }
 
