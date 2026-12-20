@@ -66,6 +66,14 @@ function AuthLayout({ title, subtitle, children, footer }: { title: string; subt
           {subtitle ? <p className="mt-1.5 text-sm text-muted">{subtitle}</p> : null}
           <div className="mt-6">{children}</div>
           {footer ? <div className="mt-6 text-center text-sm text-muted">{footer}</div> : null}
+          <p className="mt-10 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-muted">
+            <Link to="/" className="hover:text-ink">Home</Link>
+            <Link to="/pricing" className="hover:text-ink">Pricing</Link>
+            <Link to="/terms" className="hover:text-ink">Terms</Link>
+            <Link to="/privacy" className="hover:text-ink">Privacy</Link>
+            <Link to="/refund-policy" className="hover:text-ink">Refunds</Link>
+            <Link to="/contact" className="hover:text-ink">Contact</Link>
+          </p>
         </div>
       </main>
     </div>
@@ -208,6 +216,11 @@ export function SignupPage() {
             {busy ? "Setting up your account…" : "Create account"}
           </button>
           <p className="text-center text-xs text-muted">We'll set up a main branch and starter categories for you — you can change them any time.</p>
+          <p className="text-center text-xs text-muted">
+            By creating an account you agree to the{" "}
+            <Link to="/terms" target="_blank" className="font-semibold text-primary hover:underline">Terms of Service</Link> and{" "}
+            <Link to="/privacy" target="_blank" className="font-semibold text-primary hover:underline">Privacy Policy</Link>.
+          </p>
         </form>
       </AuthLayout>
     </GuestOnly>

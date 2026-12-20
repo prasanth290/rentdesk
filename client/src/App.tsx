@@ -31,6 +31,10 @@ import { NewOrderPage } from "./pages/Rentouts/wizard/NewOrderPage.js";
 import { DriverAccountPage, DriverJobPage, DriverJobsPage } from "./pages/Driver/DriverPages.js";
 import { BillingPage } from "./pages/Settings/BillingPage.js";
 import { PlatformPage } from "./pages/Platform/PlatformPage.js";
+import { HomePage } from "./pages/Public/HomePage.js";
+import { PricingPage } from "./pages/Public/PricingPage.js";
+import { ContactPage } from "./pages/Public/ContactPage.js";
+import { DeliveryPolicyPage, PrivacyPage, RefundPolicyPage, TermsPage } from "./pages/Public/LegalPages.js";
 
 /** The app itself needs a signed-in user; others are sent to /login and come back afterwards. */
 function RequireAuth() {
@@ -39,6 +43,8 @@ function RequireAuth() {
   if (loading) {
     return <div className="flex h-screen items-center justify-center text-sm text-muted">Loading…</div>;
   }
+  // Visitors who aren't signed in see the public home page at /; everywhere else asks them to sign in.
+  if (!me && location.pathname === "/") return <HomePage />;
   if (!me) return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
   // Drivers get the phone app only; the office screens aren't theirs.
   if (me.user.role === "driver" && !location.pathname.startsWith("/driver")) return <Navigate to="/driver" replace />;
@@ -65,6 +71,12 @@ export default function App() {
   return (
     <AuthProvider>
       <Routes>
+        <Route path="/pricing" element={<PricingPage />} />
+        <Route path="/contact" element={<ContactPage />} />
+        <Route path="/terms" element={<TermsPage />} />
+        <Route path="/privacy" element={<PrivacyPage />} />
+        <Route path="/refund-policy" element={<RefundPolicyPage />} />
+        <Route path="/delivery-policy" element={<DeliveryPolicyPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignupPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
