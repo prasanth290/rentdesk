@@ -56,12 +56,24 @@ function migrate() {
     );
     process.exit(1);
   }
-  if (!process.env.DIRECT_URL) {
-    const u = new URL(url);
-    u.hostname = u.hostname.replace("-pooler", "");
-    url = u.toString();
+  const u = new URL(url);
+  if (!process.env.DIRECT_URL) u.hostname = u.hostname.replace("-pooler", "");
+  // A sleeping Neon database takes a few seconds to wake (longer from a build machine on another
+  // continent), so allow a generous connect timeout and retry a few times before giving up.
+  if (!u.searchParams.has("connect_timeout")) u.searchParams.set("connect_timeout", "30");
+  url = u.toString();
+  const attempts = 4;
+  for (let i = 1; i <= attempts; i++) {
+    try {
+      run("npx prisma migrate deploy --schema server/prisma/schema.prisma", { DATABASE_URL: url });
+      return;
+    } catch (err) {
+      if (i === attempts) throw err;
+      const wait = 5 * i;
+      console.warn(`\n[build] migration attempt ${i} failed (database may be waking up); retrying in ${wait}s…\n`);
+      execSync(process.platform === "win32" ? `ping -n ${wait + 1} 127.0.0.1 >NUL` : `sleep ${wait}`);
+    }
   }
-  run("npx prisma migrate deploy --schema server/prisma/schema.prisma", { DATABASE_URL: url });
 }
 
 if (mode === "server") {
