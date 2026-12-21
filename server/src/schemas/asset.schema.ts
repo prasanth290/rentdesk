@@ -21,7 +21,7 @@ export const stockInputSchema = z.object({
   branchId: z.number().int(),
   quantity: z.number().int().nonnegative(),
   underMaintenance: z.number().int().nonnegative().default(0),
-});
+}).refine((s) => s.underMaintenance <= s.quantity, { message: "Units in repair can't be more than the quantity", path: ["underMaintenance"] });
 
 export const assetInputSchema = z.object({
   name: z.string().min(1, "Name is required"),

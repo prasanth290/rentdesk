@@ -1,3 +1,4 @@
+import { settleFromHandover } from "./rentoutFlow.service.js";
 import { addDays, can, todayInKolkata } from "@aeoncare/shared";
 import type { BookingStatus, DriverJobDetailDTO, DriverJobDTO, HandoverDTO, JobKind, PaymentMode } from "@aeoncare/shared";
 import type { Prisma } from "@prisma/client";
@@ -208,6 +209,7 @@ export async function completeHandover(rentoutId: string, input: HandoverInput):
   if (collect > 0 && !input.collectMode) throw new HttpError(400, "Choose how the customer paid");
 
   await updateRentoutDetails(rentoutId, { status: input.result });
+  await settleFromHandover(rentoutId, input.kind, input.result, input.photoUrls);
 
   if (collect > 0) {
     const me = await prisma.user.findUnique({ where: { id: t.userId ?? -1 }, select: { name: true } });

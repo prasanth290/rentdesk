@@ -53,3 +53,8 @@ export function minDate(a: Date, b: Date): Date {
 export function rangesOverlap(aFrom: Date, aTo: Date, bFrom: Date, bTo: Date): boolean {
   return toDateOnly(aFrom).getTime() <= toDateOnly(bTo).getTime() && toDateOnly(aTo).getTime() >= toDateOnly(bFrom).getTime();
 }
+
+/** Today's calendar date in India as YYYY-MM-DD. */
+export function todayISO(): string {
+  return todayInKolkata().toISOString().slice(0, 10);
+}

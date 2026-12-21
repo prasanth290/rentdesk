@@ -31,7 +31,15 @@ export type DurationUnit = (typeof DURATION_UNITS)[number];
 export const PAYMENT_PURPOSES = ["deposit", "payment", "deposit_refund", "refund"] as const;
 export type PaymentPurpose = (typeof PAYMENT_PURPOSES)[number];
 
-export const PAYMENT_MODES = ["cash", "upi", "bank_transfer", "cheque", "other"] as const;
+export const PAYMENT_MODES = ["cash", "card", "upi", "bank_transfer", "cheque", "other"] as const;
+export const PAYMENT_MODE_LABELS: Record<(typeof PAYMENT_MODES)[number], string> = {
+  cash: "Cash",
+  card: "Card",
+  upi: "UPI",
+  bank_transfer: "Bank transfer",
+  cheque: "Cheque",
+  other: "Other",
+};
 export type PaymentMode = (typeof PAYMENT_MODES)[number];
 
 export const PRICING_DISCOUNT_TYPES = ["percent", "amount"] as const;
@@ -201,6 +209,12 @@ export interface RentoutLineItemDTO {
   depositCents: number;
   totalDepositCents: number;
   comment: string | null;
+  /** Units handed over / taken back so far (detail responses only). */
+  deliveredQty?: number;
+  returnedQty?: number;
+  /** The asset tracks serial numbers, so each delivered unit needs one. */
+  serialTracked?: boolean;
+  assetImageUrl?: string | null;
 }
 
 export interface RentoutPricingDTO {

@@ -1,5 +1,5 @@
 import { prisma } from "../lib/prisma.js";
-import { todayInKolkata, TERMINAL_STATUSES } from "@aeoncare/shared";
+import { splitSerials, todayInKolkata, TERMINAL_STATUSES } from "@aeoncare/shared";
 import type { InventorySummaryDTO, SerialNumberRowDTO, StockOverviewRowDTO } from "@aeoncare/shared";
 import { getOutByAssetForRange } from "./availability.service.js";
 
@@ -122,7 +122,7 @@ export async function getSerialNumbers(filters: SerialNumberFilters): Promise<Se
     where: { serialNo: { not: null }, rentout: { status: { notIn: TERMINAL_STATUSES } } },
     select: { serialNo: true },
   });
-  const outSet = new Set(outSerials.map((s) => s.serialNo));
+  const outSet = new Set(outSerials.flatMap((s) => splitSerials(s.serialNo)));
 
   const seen = new Set<string>();
   const rows: SerialNumberRowDTO[] = [];

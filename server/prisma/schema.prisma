@@ -589,6 +589,7 @@ model Rentout {
   expenses      Expense[]
   documents     RentoutDocument[]
   handovers     RentoutHandover[]
+  movements     RentoutMovement[]
   notifications Notification[]
   tasks         Task[]
 
@@ -645,6 +646,32 @@ model RentoutLineItem {
   depositCents      Int     @default(0)
   totalDepositCents Int     @default(0)
   comment           String?
+
+  movements RentoutMovement[]
+}
+
+/// Units handed to the customer ('deliver') or taken back ('return'), line by line.
+/// The order's status follows from these: nothing out → Upcoming, some → Partially delivered,
+/// all out → Delivered, all back → Completed.
+model RentoutMovement {
+  id         Int             @id @default(autoincrement())
+  rentoutId  String
+  rentout    Rentout         @relation(fields: [rentoutId], references: [id], onDelete: Cascade)
+  lineItemId Int
+  lineItem   RentoutLineItem @relation(fields: [lineItemId], references: [id], onDelete: Cascade)
+  kind       String // 'deliver' | 'return'
+  qty        Int
+  serials    String? // comma separated
+  condition  String? // returns only: 'good' | 'damaged' | 'missing'
+  note       String?
+  receiptNo  String? // returns: one number per batch received together (RC100001)
+  photoUrls  String          @default("[]")
+  at         DateTime        @default(now())
+  byName     String?
+  createdAt  DateTime        @default(now())
+
+  @@index([rentoutId])
+  @@index([lineItemId])
 }
 
 /// One row per Rentout/Quotation — the live GST/discount/shipping/labour pricing panel.

@@ -34,7 +34,7 @@ const detailInclude = {
   driver: true,
   createdBy: true,
   branch: true,
-  lineItems: { include: { asset: true } },
+  lineItems: { include: { asset: { include: { images: { orderBy: { sortOrder: "asc" }, take: 1 } } }, movements: { select: { kind: true, qty: true } } }, orderBy: { id: "asc" } },
   pricing: true,
   payments: true,
 } satisfies Prisma.RentoutInclude;
@@ -126,6 +126,10 @@ function toRentoutDTO(r: RentoutWithRelations): RentoutDTO {
       depositCents: li.depositCents,
       totalDepositCents: li.totalDepositCents,
       comment: li.comment,
+      deliveredQty: li.movements.filter((m) => m.kind === "deliver").reduce((n, m) => n + m.qty, 0),
+      returnedQty: li.movements.filter((m) => m.kind === "return").reduce((n, m) => n + m.qty, 0),
+      serialTracked: li.asset.enableSerialNumber,
+      assetImageUrl: li.asset.images[0]?.url ?? null,
     })),
     pricing: toPricingDTO(r.pricing),
     deposited: derived.depositedCents,
@@ -363,7 +367,15 @@ export async function addLineItem(rentoutId: string, input: LineItemInput): Prom
   return (await getRentoutById(rentoutId))!;
 }
 
+/** Units already handed over can't be taken off the order. */
+async function assertNotBelowDelivered(lineId: number, qty: number) {
+  const agg = await prisma.rentoutMovement.aggregate({ where: { lineItemId: lineId, kind: "deliver" }, _sum: { qty: true } });
+  const delivered = agg._sum.qty ?? 0;
+  if (qty < delivered) throw new HttpError(409, delivered && !qty ? "Some units are already delivered — undo the delivery first" : `${delivered} unit(s) are already delivered, so the quantity can't go below that`);
+}
+
 export async function updateLineItem(rentoutId: string, lineId: number, input: LineItemInput): Promise<RentoutDTO> {
+  await assertNotBelowDelivered(lineId, input.qty);
   const asset = await prisma.asset.findUnique({ where: { id: input.assetId } });
   if (!asset) throw new HttpError(404, "Asset not found");
   if (!asset.noInventoryTracking) await assertAvailable(input, lineId);
@@ -378,7 +390,7 @@ export async function updateLineItem(rentoutId: string, lineId: number, input: L
       rentTo: new Date(input.rentTo),
       qty: input.qty,
       branchId: input.branchId,
-      serialNo: input.serialNo ?? null,
+      ...(input.serialNo !== undefined ? { serialNo: input.serialNo } : {}),
       assetPriceCents: input.assetPriceCents,
       totalPriceCents: input.totalPriceCents,
       depositCents: input.depositCents ?? 0,
@@ -391,6 +403,7 @@ export async function updateLineItem(rentoutId: string, lineId: number, input: L
 }
 
 export async function deleteLineItem(rentoutId: string, lineId: number): Promise<RentoutDTO> {
+  await assertNotBelowDelivered(lineId, 0);
   await prisma.rentoutLineItem.delete({ where: { id: lineId } });
   await recomputePricing(rentoutId);
   return (await getRentoutById(rentoutId))!;

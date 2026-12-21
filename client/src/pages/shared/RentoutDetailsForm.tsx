@@ -4,6 +4,8 @@ import { useBranches, useUsers } from "../../hooks/useAssets.js";
 import { FloatInput, FloatSelect, FloatTextarea } from "../../components/form/Float.js";
 import { CustomerPicker } from "./CustomerPicker.js";
 import { useListNames } from "../../hooks/useSettings.js";
+import { useCustomer } from "../../hooks/useCustomers.js";
+import { Link } from "react-router-dom";
 import type { DetailsDraft } from "../Rentouts/wizard/types.js";
 
 const DAYS_PER_UNIT = { hour: 0, day: 1, week: 7, month: 30 } as const;
@@ -27,6 +29,11 @@ export function RentoutDetailsForm({
   const { data: users = [] } = useUsers();
   const transportTypes = useListNames("transport-types");
   const sources = useListNames("sources");
+  const { data: customer } = useCustomer(draft.customerId === "" ? undefined : draft.customerId);
+  // Every saved address of the chosen customer, offered in both address boxes.
+  const addresses = (customer?.addresses ?? [])
+    .map((a) => [a.addressLine1, a.addressLine2, a.landmark, a.city, a.state, a.zipCode].filter(Boolean).join(", "))
+    .filter(Boolean);
 
   const unit = draft.rentalDurationUnit || "day";
 
@@ -66,7 +73,17 @@ export function RentoutDetailsForm({
 
   return (
     <div className="grid grid-cols-1 gap-x-3 gap-y-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-      <div className="xl:col-span-1">
+      <div className="relative xl:col-span-1">
+        {draft.customerId !== "" ? (
+          <Link
+            to={`/customers/${draft.customerId}`}
+            target="_blank"
+            title="Open the customer in a new tab"
+            className="absolute -top-2 right-2 z-10 rounded bg-surface px-1 text-[11px] font-medium text-primary hover:underline"
+          >
+            View ↗
+          </Link>
+        ) : null}
         <CustomerPicker
           customerId={draft.customerId}
           customerName={draft.customerName}
@@ -148,8 +165,13 @@ export function RentoutDetailsForm({
         ))}
       </FloatSelect>
 
-      <FloatInput label="Billing address" value={draft.billingAddress} onChange={(e) => patch({ billingAddress: e.target.value })} />
-      <FloatInput label="Shipping address" value={draft.shippingAddress} onChange={(e) => patch({ shippingAddress: e.target.value })} />
+      <FloatInput label="Billing address" list="customer-addresses" value={draft.billingAddress} onChange={(e) => patch({ billingAddress: e.target.value })} />
+      <FloatInput label="Shipping address" list="customer-addresses" value={draft.shippingAddress} onChange={(e) => patch({ shippingAddress: e.target.value })} />
+      <datalist id="customer-addresses">
+        {addresses.map((a) => (
+          <option key={a} value={a} />
+        ))}
+      </datalist>
       <FloatInput label="Rental purpose" value={draft.rentalPurpose} onChange={(e) => patch({ rentalPurpose: e.target.value })} />
       <FloatInput
         label="Terms & Conditions"

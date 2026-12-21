@@ -131,8 +131,15 @@ function AssetForm({ initial, onSaved }: { initial: AssetDraft; onSaved: (create
   function setQty(branchId: number, quantity: number) {
     const has = draft.stocks.some((s) => s.branchId === branchId);
     patch({
-      stocks: has ? draft.stocks.map((s) => (s.branchId === branchId ? { ...s, quantity } : s)) : [...draft.stocks, { branchId, quantity, underMaintenance: 0 }],
+      stocks: has
+        ? draft.stocks.map((s) => (s.branchId === branchId ? { ...s, quantity, underMaintenance: Math.min(s.underMaintenance, quantity) } : s))
+        : [...draft.stocks, { branchId, quantity, underMaintenance: 0 }],
     });
+  }
+  const repairFor = (branchId: number) => draft.stocks.find((s) => s.branchId === branchId)?.underMaintenance ?? 0;
+  /** Units in repair (e.g. returned damaged) aren't offered for rent. */
+  function setRepair(branchId: number, n: number) {
+    patch({ stocks: draft.stocks.map((s) => (s.branchId === branchId ? { ...s, underMaintenance: Math.max(0, Math.min(n, s.quantity)) } : s)) });
   }
 
   function setGst(gstPercent: number) {
@@ -280,7 +287,8 @@ function AssetForm({ initial, onSaved }: { initial: AssetDraft; onSaved: (create
                   <tr className="bg-tablehead text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
                     <th className="px-3 py-2">Branch</th>
                     <th className="px-3 py-2">Quantity</th>
-                    <th className="px-3 py-2 text-right">Total</th>
+                    <th className="px-3 py-2" title="Units being repaired aren't offered for rent">In repair</th>
+                    <th className="px-3 py-2 text-right">Rentable</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -297,7 +305,19 @@ function AssetForm({ initial, onSaved }: { initial: AssetDraft; onSaved: (create
                           className="num h-9 w-28 rounded-lg border border-slate-300 px-3 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
                         />
                       </td>
-                      <td className="num px-3 py-2 text-right font-semibold text-primary">{qtyFor(b.id)}</td>
+                      <td className="px-3 py-2">
+                        <input
+                          type="number"
+                          min={0}
+                          max={qtyFor(b.id)}
+                          disabled={!qtyFor(b.id)}
+                          aria-label={`In repair at ${b.name}`}
+                          value={repairFor(b.id)}
+                          onChange={(e) => setRepair(b.id, Math.floor(Number(e.target.value) || 0))}
+                          className="num h-9 w-20 rounded-lg border border-slate-300 px-3 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary disabled:bg-slate-50"
+                        />
+                      </td>
+                      <td className="num px-3 py-2 text-right font-semibold text-primary">{qtyFor(b.id) - repairFor(b.id)}</td>
                     </tr>
                   ))}
                 </tbody>

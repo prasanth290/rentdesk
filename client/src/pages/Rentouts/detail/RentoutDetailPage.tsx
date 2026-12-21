@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { diffInDays, formatDDMMYYYY } from "@aeoncare/shared";
 import { Header } from "../../../components/layout/Header.js";
@@ -10,9 +10,19 @@ import { DeliverAssetsTab } from "./DeliverAssetsTab.js";
 import { PaymentsTab } from "./PaymentsTab.js";
 import { ExpensesTab } from "./ExpensesTab.js";
 import { DocumentsTab } from "./DocumentsTab.js";
+import { ReceiveAssetsTab } from "./ReceiveAssetsTab.js";
+import { TasksTab } from "./TasksTab.js";
 
-const TABS = ["Details", "Rent items", "Deliver assets", "Payments", "Expenses", "Documents"] as const;
+const TABS = ["Details", "Rent items", "Payments", "Deliver assets", "Receive assets", "Expenses", "Tasks", "Documents"] as const;
 type Tab = (typeof TABS)[number];
+
+function Chip({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <span title={title} className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
+      {children}
+    </span>
+  );
+}
 
 export function RentoutDetailPage({ basePath }: { basePath: "/rentouts" | "/quotations" }) {
   const { id } = useParams<{ id: string }>();
@@ -36,6 +46,11 @@ export function RentoutDetailPage({ basePath }: { basePath: "/rentouts" | "/quot
   }
 
   const duration = Math.max(1, diffInDays(new Date(rentout.rentTo), new Date(rentout.rentFrom)));
+  const units = rentout.lineItems.reduce((n, li) => n + li.qty, 0);
+  const delivered = rentout.lineItems.reduce((n, li) => n + Math.min(li.qty, li.deliveredQty ?? 0), 0);
+  const returned = rentout.lineItems.reduce((n, li) => n + Math.min(li.qty, li.returnedQty ?? 0), 0);
+  // Quotations don't move equipment; the receive tab appears once something has gone out.
+  const tabs = TABS.filter((t) => (rentout.type === "quotation" ? t !== "Deliver assets" && t !== "Receive assets" : t !== "Receive assets" || delivered > 0));
 
   return (
     <>
@@ -49,11 +64,33 @@ export function RentoutDetailPage({ basePath }: { basePath: "/rentouts" | "/quot
             <StatusPill status={rentout.status} />
           </span>
         }
-        subtitle={`${rentout.customerName} · ${formatDDMMYYYY(rentout.rentFrom)} – ${formatDDMMYYYY(rentout.rentTo)} (${duration}d) · Booked ${formatDDMMYYYY(rentout.bookingDate)}`}
+        subtitle={
+          <span className="flex flex-wrap items-center gap-1.5">
+            <Chip title="Customer">
+              <Link to={`/customers/${rentout.customerId}`} className="hover:underline">
+                {rentout.customerName}
+              </Link>
+            </Chip>
+            <Chip title="Rent period">
+              {formatDDMMYYYY(rentout.rentFrom)} → {formatDDMMYYYY(rentout.rentTo)} · {duration} day{duration === 1 ? "" : "s"}
+            </Chip>
+            <Chip title="Booking date">Booked {formatDDMMYYYY(rentout.bookingDate)}</Chip>
+            {rentout.transportDate ? (
+              <Chip title="Transport date">
+                {rentout.transportType ?? "Transport"} {formatDDMMYYYY(rentout.transportDate)}
+              </Chip>
+            ) : null}
+            {units ? (
+              <Chip title="Units delivered / returned">
+                Out {delivered}/{units} · Back {returned}/{units}
+              </Chip>
+            ) : null}
+          </span>
+        }
       />
 
-      <div className="flex items-center gap-1 mx-3 mt-3 rounded-xl border border-line bg-surface px-3 py-2">
-        {TABS.map((t) => (
+      <div className="mx-3 mt-3 flex flex-wrap items-center gap-1 rounded-xl border border-line bg-surface px-3 py-2">
+        {tabs.map((t) => (
           <button
             key={t}
             type="button"
@@ -88,7 +125,9 @@ export function RentoutDetailPage({ basePath }: { basePath: "/rentouts" | "/quot
         {tab === "Rent items" && <LineItemsTab rentout={rentout} />}
         {tab === "Deliver assets" && <DeliverAssetsTab rentout={rentout} />}
         {tab === "Payments" && <PaymentsTab rentout={rentout} />}
+        {tab === "Receive assets" && <ReceiveAssetsTab rentout={rentout} />}
         {tab === "Expenses" && <ExpensesTab rentout={rentout} />}
+        {tab === "Tasks" && <TasksTab rentout={rentout} />}
         {tab === "Documents" && <DocumentsTab rentout={rentout} />}
       </div>
     </>

@@ -119,6 +119,8 @@ const RULES: { methods: string; path: RegExp; permission: Permission | null }[] 
   { methods: "POST", path: /^\/api\/payments\/\d+\/undo$/, permission: "payments.modify" },
   { methods: "POST", path: /^\/api\/rentouts\/[^/]+\/payments\/refund$/, permission: "rentals.cancel" },
   { methods: "POST", path: /^\/api\/rentouts\/[^/]+\/payments$/, permission: "payments.record" },
+  { methods: "POST", path: /^\/api\/rentouts\/[^/]+\/collect$/, permission: "payments.record" },
+  { methods: "POST", path: /^\/api\/rentouts\/[^/]+\/(deliver|receive|movements\/\d+\/undo)$/, permission: "deliveries.handle" },
   { methods: "POST", path: /^\/api\/rentouts\/[^/]+\/confirm-cancel$/, permission: "rentals.cancel" },
   { methods: "POST", path: /^\/api\/rentouts\/[^/]+\/expenses$/, permission: "expenses.edit" },
   { methods: "*", path: /^\/api\/(customers|customer-categories)(\/|$)/, permission: "customers.edit" },
