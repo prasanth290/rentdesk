@@ -1,5 +1,6 @@
 import { prisma } from "../lib/prisma.js";
 import { HttpError } from "../lib/httpError.js";
+import { currentTenant } from "../lib/tenant.js";
 import { getAvailableQty } from "./availability.service.js";
 import { nextRentoutId } from "./numbering.service.js";
 import { recomputePricing } from "./pricing.service.js";
@@ -224,6 +225,8 @@ export interface RentoutDetailsInput {
 
 export async function createRentoutDetails(type: RecordType, input: RentoutDetailsInput): Promise<RentoutDTO> {
   const id = await nextRentoutId(type);
+  // The business's tax defaults (Settings → Tax & terms) apply to every new rentout and quotation.
+  const org = await prisma.organization.findUniqueOrThrow({ where: { id: currentTenant().organizationId }, select: { taxEnabledDefault: true, taxRateBpDefault: true } });
   await prisma.rentout.create({
     data: {
       id,
@@ -248,7 +251,7 @@ export async function createRentoutDetails(type: RecordType, input: RentoutDetai
       notes: input.notes ?? null,
       termsTemplate: input.termsTemplate ?? null,
       orderSource: input.orderSource ?? null,
-      pricing: { create: {} },
+      pricing: { create: { gstEnabled: org.taxEnabledDefault, gstPercentBasisPoints: org.taxRateBpDefault } },
     },
   });
   return (await getRentoutById(id))!;

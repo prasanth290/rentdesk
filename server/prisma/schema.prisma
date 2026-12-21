@@ -28,6 +28,17 @@ model Organization {
   gstNumber          String?
   /// GST state code (e.g. "33" Tamil Nadu): place of supply on RentDesk's invoices when there is no GSTIN.
   state              String?
+  /// Defaults for new rentouts and quotations (Settings → Tax & terms).
+  taxEnabledDefault  Boolean   @default(true)
+  taxRateBpDefault   Int       @default(1800)
+  /// Terms & conditions printed on documents. A rentout's own terms replace the default.
+  termsQuotation     String?
+  termsInvoice       String?
+  termsReceipt       String?
+  /// When Tax & terms was first saved (a getting-started step).
+  documentsSetupAt   DateTime?
+  /// The owner hid the getting-started checklist.
+  onboardingDismissedAt DateTime?
   /// trial | free | starter | growth | business (see shared/src/billing.ts)
   plan               String    @default("trial")
   trialEndsAt        DateTime?

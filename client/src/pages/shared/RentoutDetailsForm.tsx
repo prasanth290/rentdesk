@@ -140,7 +140,12 @@ export function RentoutDetailsForm({
       <FloatInput label="Billing address" value={draft.billingAddress} onChange={(e) => patch({ billingAddress: e.target.value })} />
       <FloatInput label="Shipping address" value={draft.shippingAddress} onChange={(e) => patch({ shippingAddress: e.target.value })} />
       <FloatInput label="Rental purpose" value={draft.rentalPurpose} onChange={(e) => patch({ rentalPurpose: e.target.value })} />
-      <FloatInput label="Terms & Conditions" value={draft.termsTemplate} onChange={(e) => patch({ termsTemplate: e.target.value })} />
+      <FloatInput
+        label="Terms & Conditions"
+        value={draft.termsTemplate}
+        onChange={(e) => patch({ termsTemplate: e.target.value })}
+        hint={<span className="text-muted">Leave empty to print your default terms (Settings → Tax &amp; terms)</span>}
+      />
 
       <div className="flex gap-1.5">
         <FloatInput

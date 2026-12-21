@@ -32,6 +32,8 @@ import { DriverAccountPage, DriverJobPage, DriverJobsPage } from "./pages/Driver
 import { BillingPage } from "./pages/Settings/BillingPage.js";
 import { PlatformPage } from "./pages/Platform/PlatformPage.js";
 import { InvoicePage } from "./pages/Settings/InvoicePage.js";
+import { DocumentSettingsPage } from "./pages/Settings/DocumentSettingsPage.js";
+import { OrderPrintPage } from "./pages/Rentouts/OrderPrintPage.js";
 import { HomePage } from "./pages/Public/HomePage.js";
 import { PricingPage } from "./pages/Public/PricingPage.js";
 import { ContactPage } from "./pages/Public/ContactPage.js";
@@ -86,6 +88,8 @@ export default function App() {
         <Route path="/setup/:token" element={<SetupPage />} />
         <Route element={<RequireAuth />}>
           <Route path="/payments/:paymentId/receipt" element={<PaymentReceiptPage />} />
+          <Route path="/rentouts/:id/print" element={<OrderPrintPage />} />
+          <Route path="/quotations/:id/print" element={<OrderPrintPage />} />
           <Route path="/settings/billing/invoices/:id" element={<Allow permission="org.manage"><InvoicePage /></Allow>} />
           <Route path="/platform/invoices/:id" element={<InvoicePage admin />} />
           <Route path="/driver" element={<Allow permission="deliveries.handle"><DriverJobsPage /></Allow>} />
@@ -118,6 +122,7 @@ export default function App() {
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/settings/team" element={<Allow permission="team.manage"><TeamPage /></Allow>} />
             <Route path="/settings/business" element={<BusinessProfilePage />} />
+            <Route path="/settings/documents" element={<DocumentSettingsPage />} />
             <Route path="/settings/billing" element={<Allow permission="org.manage"><BillingPage /></Allow>} />
             <Route path="/platform" element={<PlatformPage />} />
             <Route path="/settings/users" element={<Navigate to="/settings/team" replace />} />

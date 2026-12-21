@@ -1,7 +1,8 @@
 import { useEffect } from "react";
 import { useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { formatCentsINR, formatDDMMYYYY, type PaymentDTO } from "@aeoncare/shared";
+import { formatCentsINR, formatDDMMYYYY, type DocumentSettingsDTO, type PaymentDTO } from "@aeoncare/shared";
+import { DOCUMENT_SETTINGS_KEY } from "../Settings/DocumentSettingsPage.js";
 import { api } from "../../lib/api.js";
 import { useRentout } from "../../hooks/useRentouts.js";
 import { MODE_LABEL, PURPOSE_LABEL } from "./PaymentsPage.js";
@@ -18,6 +19,7 @@ export function PaymentReceiptPage() {
     enabled: !!paymentId,
   });
   const { data: rentout } = useRentout(payment?.rentoutId);
+  const { data: settings } = useQuery({ queryKey: DOCUMENT_SETTINGS_KEY, queryFn: () => api.get<DocumentSettingsDTO>("/settings/documents") });
 
   useEffect(() => {
     if (payment) document.title = `Receipt ${payment.rentoutId}-${payment.id}`;
@@ -94,6 +96,8 @@ export function PaymentReceiptPage() {
             <p className="num font-bold text-ink">{formatCentsINR(rentout.rentBalanceOrRefund)}</p>
           </div>
         </div>
+
+        {settings?.termsReceipt ? <p className="mt-6 whitespace-pre-line text-xs leading-relaxed text-slate-600">{settings.termsReceipt}</p> : null}
 
         <footer className="mt-14 flex items-end justify-between text-xs text-muted">
           <p>Generated {formatDDMMYYYY(new Date())}{payment.createdByName ? ` · recorded by ${payment.createdByName}` : ""}</p>

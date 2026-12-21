@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { diffInDays, formatDDMMYYYY } from "@aeoncare/shared";
 import { Header } from "../../../components/layout/Header.js";
 import { StatusPill } from "../../../components/StatusPill.js";
@@ -65,12 +65,18 @@ export function RentoutDetailPage({ basePath }: { basePath: "/rentouts" | "/quot
             {t}
           </button>
         ))}
+        <Link
+          to={`${basePath}/${rentout.id}/print`}
+          className="ml-auto rounded-lg border border-line px-3 py-1.5 text-sm font-medium text-ink hover:bg-background"
+        >
+          {rentout.type === "quotation" ? "Print quotation" : "Print invoice"}
+        </Link>
         {rentout.type === "quotation" && (
           <button
             type="button"
             disabled={convertToRentout.isPending}
             onClick={convert}
-            className="ml-auto rounded-lg border border-primary px-3 py-1.5 text-sm font-medium text-primary hover:bg-primary/5 disabled:opacity-50"
+            className="rounded-lg border border-primary px-3 py-1.5 text-sm font-medium text-primary hover:bg-primary/5 disabled:opacity-50"
           >
             Convert to Rentout
           </button>
