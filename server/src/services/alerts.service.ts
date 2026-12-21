@@ -17,6 +17,9 @@ import {
   type EmailLogDTO,
   type EmailPlaceholder,
   type EmailTemplateDTO,
+  WHATSAPP_DEFAULTS,
+  waKey,
+  whatsappNumber,
 } from "@aeoncare/shared";
 
 /** Orders with equipment still at the customer's place. */
@@ -52,31 +55,38 @@ export async function alertSettingsResponse() {
 
 // --- Templates -----------------------------------------------------------------------------
 
-export async function listTemplates(): Promise<EmailTemplateDTO[]> {
+export type Channel = "email" | "whatsapp";
+const stored = (channel: Channel, event: EmailEvent) => (channel === "whatsapp" ? waKey(event) : event);
+
+/** Every message's wording for one channel: the business's own where saved, else the default. WhatsApp has no subject. */
+export async function listTemplates(channel: Channel = "email"): Promise<EmailTemplateDTO[]> {
   const rows = await prisma.emailTemplate.findMany();
   return (Object.keys(EMAIL_EVENT_INFO) as EmailEvent[]).map((event) => {
-    const row = rows.find((r) => r.event === event);
+    const row = rows.find((r) => r.event === stored(channel, event));
+    if (channel === "whatsapp") return { event, subject: "", body: row?.body ?? WHATSAPP_DEFAULTS[event], customised: !!row };
     return { event, subject: row?.subject ?? EMAIL_EVENT_INFO[event].subject, body: row?.body ?? EMAIL_EVENT_INFO[event].body, customised: !!row };
   });
 }
 
-export async function getTemplate(event: EmailEvent): Promise<EmailTemplateDTO> {
-  return (await listTemplates()).find((t) => t.event === event)!;
+export async function getTemplate(event: EmailEvent, channel: Channel = "email"): Promise<EmailTemplateDTO> {
+  return (await listTemplates(channel)).find((t) => t.event === event)!;
 }
 
-export async function saveTemplate(event: EmailEvent, subject: string, body: string): Promise<EmailTemplateDTO> {
+export async function saveTemplate(event: EmailEvent, subject: string, body: string, channel: Channel = "email"): Promise<EmailTemplateDTO> {
   const organizationId = currentTenant().organizationId;
+  const key = stored(channel, event);
+  const subj = channel === "whatsapp" ? "" : subject;
   await prisma.emailTemplate.upsert({
-    where: { organizationId_event: { organizationId, event } },
-    create: { event, subject, body },
-    update: { subject, body },
+    where: { organizationId_event: { organizationId, event: key } },
+    create: { event: key, subject: subj, body },
+    update: { subject: subj, body },
   });
-  return getTemplate(event);
+  return getTemplate(event, channel);
 }
 
-export async function resetTemplate(event: EmailEvent): Promise<EmailTemplateDTO> {
-  await prisma.emailTemplate.deleteMany({ where: { event } });
-  return getTemplate(event);
+export async function resetTemplate(event: EmailEvent, channel: Channel = "email"): Promise<EmailTemplateDTO> {
+  await prisma.emailTemplate.deleteMany({ where: { event: stored(channel, event) } });
+  return getTemplate(event, channel);
 }
 
 // --- Values for one order -------------------------------------------------------------------
@@ -97,6 +107,7 @@ export async function orderValues(rentoutId: string, extra: Partial<Record<Email
     if (p.paymentPurpose === "deposit_refund") deposit -= p.amountCents;
   }
   const total = r.pricing?.grandTotalCents ?? 0;
+  const lastPayment = [...r.payments].filter((p) => p.paymentPurpose === "payment").sort((a, b) => b.id - a.id)[0];
   const values: Record<EmailPlaceholder, string> = {
     customer_name: r.customer.name,
     order_id: r.id,
@@ -107,7 +118,7 @@ export async function orderValues(rentoutId: string, extra: Partial<Record<Email
     paid: formatCentsINR(paid),
     balance: formatCentsINR(Math.max(0, total - paid)),
     deposit: formatCentsINR(deposit),
-    amount: "",
+    amount: lastPayment ? formatCentsINR(lastPayment.amountCents) : "",
     days_overdue: String(Math.max(0, daysBetween(todayInKolkata(), r.rentTo))),
     business_name: o.name,
     business_phone: o.phone ?? "",
@@ -191,10 +202,34 @@ export async function previewOrderEmail(rentoutId: string, event: EmailEvent) {
   return { to: rentout.customer.email ?? "", subject: fillTemplate(t.subject, values), body: fillTemplate(t.body, values) };
 }
 
+/** What the order's WhatsApp button would open: the customer's mobile and the filled-in message. */
+export async function previewOrderWhatsapp(rentoutId: string, event: EmailEvent) {
+  const { rentout, values } = await orderValues(rentoutId);
+  const t = await getTemplate(event, "whatsapp");
+  const c = rentout.customer;
+  const phones = [c.mobile, c.alternateMobile1, c.alternateMobile2].filter((m): m is string => !!m && !!whatsappNumber(m));
+  return { phone: phones[0] ?? "", phones, text: fillTemplate(t.body, values) };
+}
+
+/** Note that someone opened a WhatsApp message for this order (we can't see whether they pressed send). */
+export async function logOrderWhatsapp(rentoutId: string, input: { event: EmailEvent; phone: string; text: string }): Promise<EmailLogDTO> {
+  await orderValues(rentoutId); // 404 for other businesses' orders
+  // An empty number means the person picks the chat inside WhatsApp.
+  const number = input.phone ? whatsappNumber(input.phone) : null;
+  if (input.phone && !number) throw new HttpError(400, "Enter a valid mobile number");
+  const recent = await prisma.emailLog.count({ where: { rentoutId, event: { startsWith: "wa:" }, createdAt: { gte: new Date(Date.now() - 864e5) } } });
+  if (recent >= 30) throw new HttpError(429, "Too many WhatsApp messages for this order today");
+  const label = EMAIL_EVENT_INFO[input.event].label;
+  const row = await prisma.emailLog.create({
+    data: { event: waKey(input.event), to: number ? `+${number}` : "Chosen in WhatsApp", subject: `WhatsApp: ${label}`, status: "opened", detail: input.text.slice(0, 500), rentoutId },
+  });
+  return toLogDTO(row);
+}
+
 export async function sendOrderEmail(rentoutId: string, input: { event: EmailEvent; to: string; subject: string; body: string }): Promise<EmailLogDTO> {
   await orderValues(rentoutId); // 404 for orders of other businesses
   if (!isEmail(input.to)) throw new HttpError(400, "Enter one valid email address");
-  const today = await prisma.emailLog.count({ where: { rentoutId, key: null, createdAt: { gte: new Date(Date.now() - 864e5) } } });
+  const today = await prisma.emailLog.count({ where: { rentoutId, key: null, event: { not: { startsWith: "wa:" } }, createdAt: { gte: new Date(Date.now() - 864e5) } } });
   if (today >= MANUAL_PER_ORDER) throw new HttpError(429, `At most ${MANUAL_PER_ORDER} emails a day for one order`);
   const log = await deliver({ event: input.event, to: input.to, subject: input.subject, body: input.body, rentoutId });
   if (log.status !== "sent") throw new HttpError(502, log.detail ?? "The email could not be sent");

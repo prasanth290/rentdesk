@@ -13,6 +13,7 @@ import { DocumentsTab } from "./DocumentsTab.js";
 import { ReceiveAssetsTab } from "./ReceiveAssetsTab.js";
 import { TasksTab } from "./TasksTab.js";
 import { EmailOrderModal } from "./EmailOrderModal.js";
+import { WhatsappOrderModal } from "./WhatsappOrderModal.js";
 import { useAuth } from "../../../state/authStore.js";
 
 const TABS = ["Details", "Rent items", "Payments", "Deliver assets", "Receive assets", "Expenses", "Tasks", "Documents"] as const;
@@ -31,6 +32,7 @@ export function RentoutDetailPage({ basePath }: { basePath: "/rentouts" | "/quot
   const navigate = useNavigate();
   const [tab, setTab] = useState<Tab>("Details");
   const [emailing, setEmailing] = useState(false);
+  const [whatsapping, setWhatsapping] = useState(false);
   const { can } = useAuth();
   const { data: rentout, isLoading } = useRentout(id);
   const convertToRentout = useConvertToRentout(id ?? "");
@@ -108,6 +110,15 @@ export function RentoutDetailPage({ basePath }: { basePath: "/rentouts" | "/quot
         ))}
         <span className="ml-auto" />
         {can("rentals.edit") ? (
+          <button
+            type="button"
+            onClick={() => setWhatsapping(true)}
+            className="rounded-lg border border-[#25D366]/50 px-3 py-1.5 text-sm font-medium text-[#128C4B] hover:bg-[#25D366]/10"
+          >
+            WhatsApp
+          </button>
+        ) : null}
+        {can("rentals.edit") ? (
           <button type="button" onClick={() => setEmailing(true)} className="rounded-lg border border-line px-3 py-1.5 text-sm font-medium text-ink hover:bg-background">
             Email
           </button>
@@ -140,6 +151,7 @@ export function RentoutDetailPage({ basePath }: { basePath: "/rentouts" | "/quot
         {tab === "Tasks" && <TasksTab rentout={rentout} />}
         {tab === "Documents" && <DocumentsTab rentout={rentout} />}
         {emailing ? <EmailOrderModal rentout={rentout} onClose={() => setEmailing(false)} /> : null}
+        {whatsapping ? <WhatsappOrderModal rentout={rentout} onClose={() => setWhatsapping(false)} /> : null}
       </div>
     </>
   );

@@ -191,7 +191,7 @@ export function NotifyRemindPage() {
       ) : null}
 
       <section className="rounded-xl border border-line bg-surface">
-        <h2 className="border-b border-line px-5 py-3 text-sm font-bold text-ink">Recent emails</h2>
+        <h2 className="border-b border-line px-5 py-3 text-sm font-bold text-ink">Recent emails and WhatsApp messages</h2>
         {!log.data?.length ? (
           <p className="px-5 py-4 text-sm text-muted">Nothing sent yet.</p>
         ) : (
@@ -218,7 +218,13 @@ export function NotifyRemindPage() {
   );
 }
 
-export function StatusBadge({ status, detail }: { status: "sent" | "failed" | "skipped"; detail: string | null }) {
+export function StatusBadge({ status, detail }: { status: "sent" | "failed" | "skipped" | "opened"; detail: string | null }) {
+  if (status === "opened")
+    return (
+      <span title={detail ?? undefined} className="rounded-full bg-[#25D366]/15 px-2 py-0.5 text-xs font-medium text-[#128C4B]">
+        WhatsApp
+      </span>
+    );
   return (
     <span
       title={detail ?? undefined}

@@ -80,6 +80,15 @@ alertsRouter.put(
 
 alertsRouter.get("/email-templates", wrap(async (_req, res) => res.json(await listTemplates())));
 
+/** WhatsApp wording (click-to-send): same messages and placeholders, no subject. */
+const waSchema = z.object({ body: z.string().trim().min(1, "Add the message").max(3000) });
+alertsRouter.get("/whatsapp-templates", wrap(async (_req, res) => res.json(await listTemplates("whatsapp"))));
+alertsRouter.put(
+  "/whatsapp-templates/:event",
+  wrap(async (req, res) => res.json(await saveTemplate(eventParam(req), "", waSchema.parse(req.body).body, "whatsapp"))),
+);
+alertsRouter.delete("/whatsapp-templates/:event", wrap(async (req, res) => res.json(await resetTemplate(eventParam(req), "whatsapp"))));
+
 alertsRouter.put(
   "/email-templates/:event",
   wrap(async (req, res) => {

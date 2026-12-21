@@ -40,7 +40,7 @@ const CARDS: Card[] = [
     description: "Payment, email and WhatsApp connections",
     tint: "#E3F6EF",
     icon: i("M9 2v6M15 2v6M7 8h10v4a5 5 0 0 1-10 0V8ZM12 17v5"),
-    chips: [{ label: "Payment configuration" }, { label: "Email configuration", to: "notifications", needs: null }, { label: "WhatsApp configuration" }],
+    chips: [{ label: "Payment configuration" }, { label: "Email configuration", to: "notifications", needs: null }, { label: "WhatsApp messages", to: "email-templates?channel=whatsapp", needs: null }],
   },
   {
     title: "User management",
@@ -65,7 +65,7 @@ const CARDS: Card[] = [
   },
   { title: "Rent settings", description: "Rent-related settings and transport types", tint: "#E0F7FA", icon: i("M1 3h15v13H1zM16 8h4l3 3v5h-7M5.5 21a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM18.5 21a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z"), chips: [{ label: "Transport types", to: "transport-types" }] },
   { title: "Expense settings", description: "Expense categories used on the Expenses page", tint: "#FDE8EA", icon: i("M6 3h12M6 8h12M6 13l8.5 8M6 13h3a5 5 0 0 0 0-10"), chips: [{ label: "Categories", to: "expense-categories" }] },
-  { title: "Alerts & Templates", description: "Reminders, alerts and the emails your customers get", tint: "#E6EDF6", icon: i("M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"), chips: [{ label: "Notify & remind", to: "notifications", needs: null }, { label: "Email templates", to: "email-templates", needs: null }] },
+  { title: "Alerts & Templates", description: "Reminders, alerts and the emails and WhatsApp messages your customers get", tint: "#E6EDF6", icon: i("M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"), chips: [{ label: "Notify & remind", to: "notifications", needs: null }, { label: "Message templates", to: "email-templates", needs: null }] },
   { title: "Translation", description: "Application language settings", tint: "#E3F6EF", icon: i("M5 8h14M9 4v4M7 8c0 4 3 7 7 8M13 8c0 4-3 7-7 8M14 20l4-9 4 9M15.5 17h5"), chips: [] },
   { title: "Field customization", description: "Choose which fields show, and their order", tint: "#EEF0F3", icon: i("M4 4h16v16H4zM8 8h8M8 12h8M8 16h5"), chips: [] },
   { title: "PDF templates", description: "Invoice and document layouts", tint: "#FDE8EA", icon: i("M6 3h9l3 3v15H6ZM9 13h6M9 17h4"), chips: [] },

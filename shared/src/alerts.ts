@@ -179,11 +179,52 @@ export interface EmailTemplateDTO {
 
 export interface EmailLogDTO {
   id: number;
-  event: EmailEvent | "summary" | "test";
+  /** "wa:<event>" for a WhatsApp message opened from RentDesk. */
+  event: EmailEvent | "summary" | "test" | `wa:${EmailEvent}`;
   to: string;
   subject: string;
-  status: "sent" | "failed" | "skipped";
+  /** opened: a WhatsApp message was opened for sending (RentDesk can't see whether it was sent). */
+  status: "sent" | "failed" | "skipped" | "opened";
   detail: string | null;
   rentoutId: string | null;
   createdAt: string;
+}
+
+// ---------------------------------------------------------------------------
+// WhatsApp (click-to-send): RentDesk writes the message, the user's own WhatsApp sends it.
+
+/** Short default WhatsApp wording per message. *bold* is WhatsApp formatting. */
+export const WHATSAPP_DEFAULTS: Record<EmailEvent, string> = {
+  booking_confirmed: "Hello {{customer_name}}, your booking *{{order_id}}* is confirmed for {{rent_from}} to {{rent_to}}.\n\n{{items}}\n\nTotal: *{{grand_total}}*\n– {{business_name}}",
+  delivered: "Hello {{customer_name}}, the items for *{{order_id}}* have been delivered. Please return them by *{{rent_to}}*.\n– {{business_name}}",
+  returned: "Hello {{customer_name}}, we've received everything for *{{order_id}}*. Thank you!\nBalance due: {{balance}}\n– {{business_name}}",
+  payment_received: "Hello {{customer_name}}, we received *{{amount}}* for {{order_id}}. Thank you!\nBalance due: {{balance}}\n– {{business_name}}",
+  return_reminder: "Hello {{customer_name}}, a reminder that the items for *{{order_id}}* are due back on *{{rent_to}}*.\n– {{business_name}}, {{business_phone}}",
+  overdue_reminder: "Hello {{customer_name}}, the items for *{{order_id}}* were due back on {{rent_to}} ({{days_overdue}} day(s) ago). Please return them or call us to extend.\n– {{business_name}}, {{business_phone}}",
+  payment_reminder: "Hello {{customer_name}}, *{{balance}}* is due for {{order_id}} (total {{grand_total}}, paid {{paid}}).\n– {{business_name}}, {{business_phone}}",
+  quotation: "Hello {{customer_name}}, here is our quotation *{{order_id}}* for {{rent_from}} to {{rent_to}}:\n\n{{items}}\n\nTotal: *{{grand_total}}*\n– {{business_name}}",
+  invoice: "Hello {{customer_name}}, summary of *{{order_id}}* ({{rent_from}} to {{rent_to}}):\n\n{{items}}\n\nTotal: {{grand_total}}\nPaid: {{paid}}\nBalance due: *{{balance}}*\n– {{business_name}}",
+};
+
+/** The log/template key for a WhatsApp message, e.g. "wa:invoice". */
+export const waKey = (event: EmailEvent) => `wa:${event}` as const;
+
+/**
+ * A phone number as WhatsApp wants it: country code + number, digits only.
+ * Ten-digit numbers (and 0-prefixed ones) are taken as Indian mobiles. Returns null when it can't be a phone number.
+ */
+export function whatsappNumber(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  let d = raw.replace(/[^\d+]/g, "");
+  if (d.startsWith("+")) d = d.slice(1);
+  else if (d.startsWith("00")) d = d.slice(2);
+  else if (/^0\d{10}$/.test(d)) d = "91" + d.slice(1);
+  else if (/^\d{10}$/.test(d)) d = "91" + d;
+  d = d.replace(/\D/g, "");
+  return /^[1-9]\d{9,14}$/.test(d) ? d : null;
+}
+
+/** A wa.me link that opens WhatsApp with the message typed in (to a chosen number, or "pick a chat" without one). */
+export function whatsappLink(number: string | null, text: string): string {
+  return `https://wa.me/${number ?? ""}?text=${encodeURIComponent(text)}`;
 }

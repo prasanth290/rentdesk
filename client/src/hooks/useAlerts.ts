@@ -69,3 +69,43 @@ export function useSendOrderEmail(rentoutId: string) {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["email-log"] }),
   });
 }
+
+// --- WhatsApp (click-to-send) ---
+
+const WA_TEMPLATES = ["settings", "whatsapp-templates"];
+
+export function useWhatsappTemplates() {
+  return useQuery({ queryKey: WA_TEMPLATES, queryFn: () => api.get<EmailTemplateDTO[]>("/settings/whatsapp-templates") });
+}
+
+export function useSaveWhatsappTemplate() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ event, body }: { event: EmailEvent; body: string }) => api.put<EmailTemplateDTO>(`/settings/whatsapp-templates/${event}`, { body }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: WA_TEMPLATES }),
+  });
+}
+
+export function useResetWhatsappTemplate() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (event: EmailEvent) => api.delete<EmailTemplateDTO>(`/settings/whatsapp-templates/${event}`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: WA_TEMPLATES }),
+  });
+}
+
+export function useWhatsappPreview(rentoutId: string, event: EmailEvent) {
+  return useQuery({
+    queryKey: ["whatsapp-preview", rentoutId, event],
+    queryFn: () => api.get<{ phone: string; phones: string[]; text: string }>(`/rentouts/${rentoutId}/whatsapp-preview?event=${event}`),
+    staleTime: 0,
+  });
+}
+
+export function useLogWhatsapp(rentoutId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (p: { event: EmailEvent; phone: string; text: string }) => api.post<EmailLogDTO>(`/rentouts/${rentoutId}/whatsapp`, p),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["email-log"] }),
+  });
+}

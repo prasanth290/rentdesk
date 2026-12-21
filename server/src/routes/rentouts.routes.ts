@@ -7,7 +7,7 @@ import { currentTenant } from "../lib/tenant.js";
 import { prisma } from "../lib/prisma.js";
 import { deliver, listMovements, receive, serialOptions, setLineSerials, undoMovement } from "../services/rentoutFlow.service.js";
 import { recordPayment } from "../services/payments.service.js";
-import { listEmailLog, previewOrderEmail, sendOrderEmail } from "../services/alerts.service.js";
+import { listEmailLog, logOrderWhatsapp, previewOrderEmail, previewOrderWhatsapp, sendOrderEmail } from "../services/alerts.service.js";
 import { EMAIL_EVENTS } from "@aeoncare/shared";
 import {
   list,
@@ -178,6 +178,17 @@ const emailEvent = z.enum(EMAIL_EVENTS);
 router.get(
   "/:id/email-preview",
   h(async (req, res) => res.json(await previewOrderEmail(req.params.id, emailEvent.parse(req.query.event)))),
+);
+router.get(
+  "/:id/whatsapp-preview",
+  h(async (req, res) => res.json(await previewOrderWhatsapp(req.params.id, emailEvent.parse(req.query.event)))),
+);
+router.post(
+  "/:id/whatsapp",
+  h(async (req, res) => {
+    const input = z.object({ event: emailEvent, phone: z.string().trim().max(30), text: z.string().trim().min(1).max(3000) }).parse(req.body);
+    res.status(201).json(await logOrderWhatsapp(req.params.id, input));
+  }),
 );
 router.get(
   "/:id/emails",

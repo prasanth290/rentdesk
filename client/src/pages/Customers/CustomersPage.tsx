@@ -1,7 +1,7 @@
 import { Link, useSearchParams } from "react-router-dom";
 import { TableCard, usePagination } from "../../components/table/TableCard.js";
 import { useState } from "react";
-import type { CustomerDTO } from "@aeoncare/shared";
+import { whatsappNumber, type CustomerDTO } from "@aeoncare/shared";
 import { Header } from "../../components/layout/Header.js";
 import { FloatInput, FloatSelect } from "../../components/form/Float.js";
 import { ActionButton, DeleteIcon, EditIcon } from "../../components/table/RowActions.js";
@@ -70,7 +70,20 @@ export function CustomersPage() {
                       {c.name}
                     </Link>
                   </td>
-                  <td className="border-b border-line px-3 py-2.5 text-muted">{c.mobile ?? "—"}</td>
+                  <td className="border-b border-line px-3 py-2.5 text-muted">
+                    {c.mobile ?? "—"}
+                    {whatsappNumber(c.mobile) ? (
+                      <a
+                        href={`https://wa.me/${whatsappNumber(c.mobile)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title={`Chat with ${c.name} on WhatsApp`}
+                        className="ml-2 rounded px-1.5 py-0.5 text-xs font-semibold text-[#128C4B] hover:bg-[#25D366]/10"
+                      >
+                        WhatsApp
+                      </a>
+                    ) : null}
+                  </td>
                   <td className="border-b border-line px-3 py-2.5 text-muted">{c.email ?? "—"}</td>
                   <td className="border-b border-line px-3 py-2.5">
                     <span className="rounded-full bg-primary-soft px-2 py-0.5 text-xs font-medium capitalize text-primary">{c.customerType}</span>

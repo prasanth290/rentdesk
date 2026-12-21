@@ -10,7 +10,8 @@ import { StatusBadge } from "../../Settings/NotifyRemindPage.js";
 export function EmailOrderModal({ rentout, onClose }: { rentout: RentoutDTO; onClose: () => void }) {
   const [event, setEvent] = useState<EmailEvent>(rentout.type === "quotation" ? "quotation" : "invoice");
   const preview = useEmailPreview(rentout.id, event);
-  const history = useOrderEmails(rentout.id);
+  const allHistory = useOrderEmails(rentout.id);
+  const history = { data: allHistory.data?.filter((l) => !l.event.startsWith("wa:")) };
   const send = useSendOrderEmail(rentout.id);
   const [to, setTo] = useState("");
   const [subject, setSubject] = useState("");
