@@ -1,6 +1,6 @@
 import { accessFor } from "../services/billing.service.js";
 import type { NextFunction, Request, Response } from "express";
-import { can, type Permission, type Role } from "@aeoncare/shared";
+import { ROLE_PERMISSIONS, customRolePermissions, parsePermissions, type CustomRoleBase, type Permission, type Role } from "@aeoncare/shared";
 import { prisma } from "../lib/prisma.js";
 import { hashToken, newToken } from "../lib/password.js";
 import { enterTenant, runAsSystem } from "../lib/tenant.js";
@@ -15,8 +15,17 @@ export interface AuthInfo {
   userId: number;
   organizationId: number;
   role: Role;
+  /** Effective permissions: the custom role's when the user has one, else the built-in role's. */
+  permissions: Permission[];
+  customRoleName: string | null;
   name: string;
   email: string;
+}
+
+/** A user's effective permissions. A custom role only counts while it matches the user's app (staff or driver). */
+export function permissionsOf(role: Role, custom: { base: string; permissions: string; name: string } | null): Permission[] {
+  if (custom && custom.base === role && (role === "staff" || role === "driver")) return customRolePermissions(role as CustomRoleBase, parsePermissions(custom.permissions));
+  return [...(ROLE_PERMISSIONS[role] ?? [])];
 }
 
 declare global {
@@ -70,7 +79,20 @@ export async function loadAuth(req: Request): Promise<AuthInfo | null> {
   return runAsSystem(async () => {
     const s = await prisma.session.findUnique({
       where: { id },
-      include: { user: { select: { id: true, organizationId: true, role: true, name: true, email: true, active: true, passwordHash: true } } },
+      include: {
+        user: {
+          select: {
+            id: true,
+            organizationId: true,
+            role: true,
+            name: true,
+            email: true,
+            active: true,
+            passwordHash: true,
+            customRole: { select: { base: true, permissions: true, name: true } },
+          },
+        },
+      },
     });
     if (!s || s.expiresAt < new Date() || !s.user.active || !s.user.passwordHash || !s.user.email) {
       if (s) await prisma.session.delete({ where: { id } }).catch(() => undefined);
@@ -80,7 +102,18 @@ export async function loadAuth(req: Request): Promise<AuthInfo | null> {
       // Sliding expiry: an active user stays signed in.
       await prisma.session.update({ where: { id }, data: { lastSeenAt: new Date(), expiresAt: new Date(Date.now() + SESSION_DAYS * 864e5) } });
     }
-    return { sessionId: id, userId: s.user.id, organizationId: s.user.organizationId, role: s.user.role as Role, name: s.user.name, email: s.user.email };
+    const role = s.user.role as Role;
+    const custom = s.user.customRole && s.user.customRole.base === role ? s.user.customRole : null;
+    return {
+      sessionId: id,
+      userId: s.user.id,
+      organizationId: s.user.organizationId,
+      role,
+      permissions: permissionsOf(role, custom),
+      customRoleName: custom?.name ?? null,
+      name: s.user.name,
+      email: s.user.email,
+    };
   });
 }
 
@@ -90,7 +123,7 @@ export function requireAuth(req: Request, res: Response, next: NextFunction) {
     .then((auth) => {
       if (!auth) return res.status(401).json({ error: "Please sign in" });
       req.auth = auth;
-      enterTenant({ organizationId: auth.organizationId, userId: auth.userId, role: auth.role }, next);
+      enterTenant({ organizationId: auth.organizationId, userId: auth.userId, role: auth.role, permissions: auth.permissions }, next);
     })
     .catch(next);
 }
@@ -145,7 +178,7 @@ export function authorize(req: Request, res: Response, next: NextFunction) {
   const method = req.method === "HEAD" ? "GET" : req.method;
   const path = (req.originalUrl.split("?")[0] ?? "").replace(/\/+$/, "") || "/";
   const needed = permissionFor(method, path);
-  if (needed && !can(req.auth?.role, needed)) {
+  if (needed && !req.auth?.permissions.includes(needed)) {
     return res.status(403).json({ error: "Your role doesn't allow this. Ask an owner or admin." });
   }
   next();
@@ -154,7 +187,7 @@ export function authorize(req: Request, res: Response, next: NextFunction) {
 /** For routes that check one specific permission themselves. */
 export function requirePermission(permission: Permission) {
   return (req: Request, res: Response, next: NextFunction) =>
-    can(req.auth?.role, permission) ? next() : res.status(403).json({ error: "Your role doesn't allow this. Ask an owner or admin." });
+    req.auth?.permissions.includes(permission) ? next() : res.status(403).json({ error: "Your role doesn't allow this. Ask an owner or admin." });
 }
 
 /**

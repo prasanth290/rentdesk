@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import type { Role } from "@aeoncare/shared";
+import { can, type Permission, type Role } from "@aeoncare/shared";
 
 /**
  * Who the current code is running for. Set once per request by the auth middleware and read
@@ -9,6 +9,8 @@ export interface TenantContext {
   organizationId: number;
   userId: number | null;
   role: Role | null;
+  /** What this user may do (a custom role's set, or the built-in role's). Missing → the built-in role's. */
+  permissions?: readonly Permission[];
 }
 
 type Store = TenantContext | { system: true };
@@ -45,4 +47,10 @@ export function currentTenant(): TenantContext {
   const s = storage.getStore();
   if (!s || "system" in s) throw new Error("No tenant context: this code must run inside an authenticated request");
   return s;
+}
+
+/** Whether the signed-in user has a permission (custom roles included). */
+export function tenantCan(permission: Permission): boolean {
+  const t = currentTenant();
+  return t.permissions ? t.permissions.includes(permission) : can(t.role, permission);
 }

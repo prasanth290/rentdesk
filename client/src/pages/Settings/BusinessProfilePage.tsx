@@ -183,7 +183,7 @@ export function BusinessProfilePage() {
         </div>
       </Card>
 
-      <Card title="Your account" subtitle={`${me!.user.name} · ${me!.user.email} · ${ROLE_LABEL[me!.user.role]}`}>
+      <Card title="Your account" subtitle={`${me!.user.name} · ${me!.user.email} · ${(me!.user.customRole?.name ?? ROLE_LABEL[me!.user.role])}`}>
         <form onSubmit={changePassword} className="grid gap-5 sm:grid-cols-2">
           <FloatInput label="Current password" type="password" autoComplete="current-password" value={pw.currentPassword} onChange={(e) => setPw({ ...pw, currentPassword: e.target.value })} />
           <FloatInput label={`New password (${PASSWORD_MIN}+ characters)`} type="password" autoComplete="new-password" value={pw.newPassword} onChange={(e) => setPw({ ...pw, newPassword: e.target.value })} />

@@ -1,11 +1,11 @@
 import { Router, type Request } from "express";
 import { z } from "zod";
-import { INDUSTRIES, LIST_DEFAULTS, PASSWORD_MIN, ROLE_PERMISSIONS, type MeDTO, type Role } from "@aeoncare/shared";
+import { INDUSTRIES, LIST_DEFAULTS, PASSWORD_MIN, type MeDTO, type Role } from "@aeoncare/shared";
 import { prisma } from "../lib/prisma.js";
 import { HttpError } from "../lib/httpError.js";
 import { hashPassword, hashToken, newToken, verifyPassword } from "../lib/password.js";
 import { runAsSystem, runAsTenant } from "../lib/tenant.js";
-import { endSession, isPlatformAdmin, loadAuth, startSession } from "../middleware/auth.js";
+import { endSession, isPlatformAdmin, loadAuth, permissionsOf, startSession } from "../middleware/auth.js";
 import { accessFor } from "../services/billing.service.js";
 import { sendPasswordResetEmail, sendWelcomeEmail } from "../lib/mailer.js";
 
@@ -69,11 +69,12 @@ async function useToken(token: string, type: "invite" | "reset" | "setup", consu
 
 async function me(userId: number): Promise<MeDTO> {
   return runAsSystem(async () => {
-    const u = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
+    const u = await prisma.user.findUniqueOrThrow({ where: { id: userId }, include: { customRole: true } });
     const org = await prisma.organization.findUniqueOrThrow({ where: { id: u.organizationId } });
     const role = u.role as Role;
+    const custom = u.customRole && u.customRole.base === role ? u.customRole : null;
     return {
-      user: { id: u.id, name: u.name, email: u.email ?? "", role, isPlatformAdmin: isPlatformAdmin(u.email) },
+      user: { id: u.id, name: u.name, email: u.email ?? "", role, isPlatformAdmin: isPlatformAdmin(u.email), customRole: custom ? { id: custom.id, name: custom.name } : null },
       access: await accessFor(org.id),
       organization: {
         id: org.id,
@@ -90,7 +91,7 @@ async function me(userId: number): Promise<MeDTO> {
         plan: org.plan,
         trialEndsAt: org.trialEndsAt ? org.trialEndsAt.toISOString() : null,
       },
-      permissions: [...(ROLE_PERMISSIONS[role] ?? [])],
+      permissions: permissionsOf(role, custom),
     };
   });
 }
@@ -253,8 +254,13 @@ router.get("/link/:type/:token", async (req, res, next) => {
   try {
     const type = z.enum(["invite", "setup", "reset"]).parse(req.params.type);
     const t = await useToken(req.params.token, type, false);
-    const org = await runAsSystem(() => prisma.organization.findUniqueOrThrow({ where: { id: t.user.organizationId } }));
-    res.json({ name: t.user.name, email: t.user.email, role: t.user.role, organizationName: org.name });
+    const [org, custom] = await runAsSystem(() =>
+      Promise.all([
+        prisma.organization.findUniqueOrThrow({ where: { id: t.user.organizationId } }),
+        t.user.customRoleId ? prisma.customRole.findUnique({ where: { id: t.user.customRoleId } }) : null,
+      ]),
+    );
+    res.json({ name: t.user.name, email: t.user.email, role: t.user.role, roleName: custom?.name ?? null, organizationName: org.name });
   } catch (err) {
     next(err);
   }

@@ -88,6 +88,21 @@ model EmailLog {
   @@index([organizationId, createdAt])
 }
 
+/// A business's own role: a name plus a chosen set of permissions on the office or driver app (see shared/src/auth.ts).
+model CustomRole {
+  id             Int      @id @default(autoincrement())
+  organizationId Int      @default(0)
+  name           String
+  description    String?
+  base           String // staff (office app) | driver (driver app)
+  permissions    String   @default("[]") // JSON array of permission ids
+  users          User[]
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([organizationId, name])
+}
+
 /// Login session. The cookie holds a random token; only its SHA-256 hash is stored here.
 model Session {
   id         String   @id // sha256(token)
@@ -169,6 +184,9 @@ model User {
   organizationId   Int               @default(0)
   name             String
   role             String            @default("staff") // owner | admin | manager | staff | driver (see shared/src/auth.ts)
+  /// A custom role; `role` is then its app (staff or driver).
+  customRoleId     Int?
+  customRole       CustomRole?       @relation(fields: [customRoleId], references: [id], onDelete: SetNull)
   email            String?           @unique // login; null for staff without a login (e.g. drivers who don't use the app)
   passwordHash     String?
   active           Boolean           @default(true)

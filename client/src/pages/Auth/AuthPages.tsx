@@ -278,6 +278,7 @@ interface LinkInfo {
   name: string;
   email: string | null;
   role: Role;
+  roleName?: string | null;
   organizationName: string;
 }
 
@@ -339,7 +340,7 @@ export function InvitePage() {
   if (info.error) return <BadLink message={(info.error as Error).message} />;
   const d = info.data!;
   return (
-    <AuthLayout title={`Join ${d.organizationName}`} subtitle={`You've been invited as ${ROLE_LABEL[d.role] ?? d.role}. Set a password to finish.`}>
+    <AuthLayout title={`Join ${d.organizationName}`} subtitle={`You've been invited as ${d.roleName ?? ROLE_LABEL[d.role] ?? d.role}. Set a password to finish.`}>
       <form onSubmit={submit} className="flex flex-col gap-5" noValidate>
         <ErrorBox message={error} />
         <FloatInput label="Email" value={d.email ?? ""} disabled readOnly />

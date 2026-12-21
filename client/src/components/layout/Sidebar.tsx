@@ -126,7 +126,7 @@ export function Sidebar({ collapsed, onToggleCollapsed }: { collapsed: boolean; 
         return kids.length ? [{ ...e, children: kids }] : [];
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [me?.user.role],
+    [me?.permissions.join(",")],
   );
   const unread = data?.unreadCount ?? 0;
 
@@ -275,14 +275,14 @@ function AccountMenu({ collapsed }: { collapsed: boolean }) {
         type="button"
         onClick={() => setOpen(!open)}
         aria-expanded={open}
-        title={`${me.user.name} · ${ROLE_LABEL[me.user.role]}`}
+        title={`${me.user.name} · ${(me.user.customRole?.name ?? ROLE_LABEL[me.user.role])}`}
         className={clsx("flex w-full items-center gap-2.5 rounded-lg px-1.5 py-1.5 text-left hover:bg-background", collapsed && "justify-center")}
       >
         <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#E3F6EF] text-[11px] font-bold text-[#1F7A5A]">{initials(me.user.name)}</span>
         {!collapsed && (
           <span className="min-w-0 flex-1 leading-tight">
             <span className="block truncate text-[13px] font-semibold text-ink">{me.user.name}</span>
-            <span className="block truncate text-[11px] text-muted">{ROLE_LABEL[me.user.role]}</span>
+            <span className="block truncate text-[11px] text-muted">{(me.user.customRole?.name ?? ROLE_LABEL[me.user.role])}</span>
           </span>
         )}
       </button>

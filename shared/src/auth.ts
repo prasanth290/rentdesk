@@ -62,6 +62,65 @@ export function can(role: Role | string | null | undefined, permission: Permissi
   return !!role && (ROLE_PERMISSIONS[role as Role] ?? []).includes(permission);
 }
 
+/** What each permission means, for the custom-role editor. Grouped by area. */
+export const PERMISSION_INFO: Record<Permission, { group: string; label: string; about: string }> = {
+  "office.view": { group: "Office", label: "Use the office app", about: "See rentals, customers, assets and the calendar" },
+  "rentals.edit": { group: "Rentals", label: "Create and edit rentals", about: "Rentouts, quotations, items and tasks" },
+  "rentals.cancel": { group: "Rentals", label: "Cancel and refund", about: "Cancel orders and give refunds" },
+  "deliveries.handle": { group: "Rentals", label: "Deliver and receive", about: "Hand items over and take them back" },
+  "payments.record": { group: "Payments", label: "Record payments", about: "Take payments and deposits" },
+  "payments.modify": { group: "Payments", label: "Change payments", about: "Edit or delete recorded payments" },
+  "customers.edit": { group: "Customers", label: "Add and edit customers", about: "Customer details and categories" },
+  "assets.edit": { group: "Stock", label: "Add and edit assets", about: "Assets, categories and brands" },
+  "inventory.edit": { group: "Stock", label: "Manage inventory", about: "Purchases, transfers, adjustments and suppliers" },
+  "expenses.view": { group: "Money", label: "See expenses", about: "The Expenses page" },
+  "expenses.edit": { group: "Money", label: "Add and edit expenses", about: "Record and change expenses" },
+  "reports.view": { group: "Money", label: "See reports", about: "Sales, payments and stock reports" },
+  "settings.manage": { group: "Admin", label: "Change settings", about: "Lists, tax, terms, alerts and email templates" },
+  "team.manage": { group: "Admin", label: "Manage the team", about: "Owner and Admin only" },
+  "org.manage": { group: "Admin", label: "Business profile and billing", about: "Owner only" },
+};
+
+/**
+ * A custom role is a named set of permissions on top of one of two apps:
+ * the office app (it is stored as a "staff" member) or the driver app ("driver").
+ * Team, business-profile and billing access stay with the built-in Owner and Admin roles.
+ */
+export const CUSTOM_ROLE_BASES = ["staff", "driver"] as const;
+export type CustomRoleBase = (typeof CUSTOM_ROLE_BASES)[number];
+export const CUSTOM_ROLE_BASE_LABEL: Record<CustomRoleBase, string> = { staff: "Office app", driver: "Driver app" };
+export const CUSTOM_ROLE_CHOICES: Record<CustomRoleBase, readonly Permission[]> = {
+  staff: PERMISSIONS.filter((p) => p !== "office.view" && p !== "team.manage" && p !== "org.manage"),
+  driver: ["deliveries.handle", "payments.record"],
+};
+
+/** The permissions a custom role really grants: only what its app allows (office roles always see the office app). */
+export function customRolePermissions(base: CustomRoleBase, chosen: readonly string[]): Permission[] {
+  const allowed = CUSTOM_ROLE_CHOICES[base];
+  const picked = PERMISSIONS.filter((p) => allowed.includes(p) && chosen.includes(p));
+  return base === "staff" ? ["office.view", ...picked] : picked;
+}
+
+/** Read a stored permissions JSON safely. */
+export function parsePermissions(json: string | null | undefined): string[] {
+  try {
+    const v = JSON.parse(json ?? "[]");
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+export interface CustomRoleDTO {
+  id: number;
+  name: string;
+  description: string | null;
+  base: CustomRoleBase;
+  /** The effective permissions (office roles include office.view). */
+  permissions: Permission[];
+  memberCount: number;
+}
+
 /** Roles this role may give to (or take from) someone else. */
 export function assignableRoles(role: Role): Role[] {
   if (role === "owner") return [...ROLES];
@@ -82,7 +141,7 @@ export type Industry = (typeof INDUSTRIES)[number]["id"];
 export const PASSWORD_MIN = 8;
 
 export interface MeDTO {
-  user: { id: number; name: string; email: string; role: Role; isPlatformAdmin: boolean };
+  user: { id: number; name: string; email: string; role: Role; isPlatformAdmin: boolean; customRole: { id: number; name: string } | null };
   /** Subscription state: drives the trial/grace/read-only banner. */
   access: import("./billing.js").AccessState;
   organization: {
@@ -110,6 +169,9 @@ export interface TeamMemberDTO {
   name: string;
   email: string | null;
   role: Role;
+  /** Set when the member has a custom role; `role` is then its app (staff or driver). */
+  customRoleId: number | null;
+  customRoleName: string | null;
   active: boolean;
   hasLogin: boolean;
   invitePending: boolean;

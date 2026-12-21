@@ -1,9 +1,9 @@
 import { settleFromHandover } from "./rentoutFlow.service.js";
-import { addDays, can, todayInKolkata } from "@aeoncare/shared";
+import { addDays, todayInKolkata } from "@aeoncare/shared";
 import type { BookingStatus, DriverJobDetailDTO, DriverJobDTO, HandoverDTO, JobKind, PaymentMode } from "@aeoncare/shared";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
-import { currentTenant } from "../lib/tenant.js";
+import { currentTenant, tenantCan } from "../lib/tenant.js";
 import { HttpError } from "../lib/httpError.js";
 import { updateRentoutDetails } from "./rentouts.service.js";
 import { recordPayment } from "./payments.service.js";
@@ -205,7 +205,7 @@ export async function completeHandover(rentoutId: string, input: HandoverInput):
   }
 
   const collect = input.collectCents ?? 0;
-  if (collect > 0 && !can(t.role, "payments.record")) throw new HttpError(403, "Your role doesn't allow recording payments");
+  if (collect > 0 && !tenantCan("payments.record")) throw new HttpError(403, "Your role doesn't allow recording payments");
   if (collect > 0 && !input.collectMode) throw new HttpError(400, "Choose how the customer paid");
 
   await updateRentoutDetails(rentoutId, { status: input.result });
@@ -242,7 +242,7 @@ export async function completeHandover(rentoutId: string, input: HandoverInput):
 /** Give a job to a driver (or take it back). Only people who can edit rentals may dispatch. */
 export async function assignDriver(rentoutId: string, driverId: number | null): Promise<DriverJobDetailDTO> {
   const t = currentTenant();
-  if (!can(t.role, "rentals.edit")) throw new HttpError(403, "Your role doesn't allow this. Ask an owner or admin.");
+  if (!tenantCan("rentals.edit")) throw new HttpError(403, "Your role doesn't allow this. Ask an owner or admin.");
   if (driverId !== null) {
     const u = await prisma.user.findFirst({ where: { id: driverId, active: true } });
     if (!u) throw new HttpError(404, "Team member not found");

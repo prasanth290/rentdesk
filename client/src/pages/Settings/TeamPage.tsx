@@ -7,6 +7,12 @@ import { Modal } from "../../components/Modal.js";
 import { FloatInput, FloatSelect, btn } from "../../components/form/Float.js";
 import { api } from "../../lib/api.js";
 import { useAuth } from "../../state/authStore.js";
+import { useCustomRoles } from "./CustomRolesPage.js";
+
+/** A role choice: a built-in role id, or "c:<id>" for a custom role. */
+type Choice = string;
+const choiceOf = (m: { role: Role; customRoleId: number | null }): Choice => (m.customRoleId ? `c:${m.customRoleId}` : m.role);
+const choiceBody = (c: Choice): { role?: Role; customRoleId?: number } => (c.startsWith("c:") ? { customRoleId: Number(c.slice(2)) } : { role: c as Role });
 
 const ROLE_STYLE: Record<Role, string> = {
   owner: "bg-primary text-white",
@@ -60,19 +66,21 @@ function InviteLinkBox({ link, name, emailSent }: { link: string; name: string; 
 function AddMemberModal({ onClose }: { onClose: () => void }) {
   const { me } = useAuth();
   const roles = assignableRoles(me!.user.role);
+  const { data: customRoles = [] } = useCustomRoles();
+  const custom = customRoles.filter((r) => roles.includes(r.base));
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [role, setRole] = useState<Role>(roles.includes("staff") ? "staff" : roles[0]);
+  const [role, setRole] = useState<Choice>(roles.includes("staff") ? "staff" : roles[0]);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<{ link: string | null; name: string; emailSent: boolean } | null>(null);
-  const add = useTeamMutation((v: { name: string; email: string; role: Role }) =>
+  const add = useTeamMutation((v: { name: string; email: string; role?: Role; customRoleId?: number }) =>
     api.post<{ member: TeamMemberDTO; inviteLink: string | null; emailSent?: boolean }>("/team", v),
   );
 
   async function save() {
     setError(null);
     try {
-      const r = await add.mutateAsync({ name: name.trim(), email: email.trim(), role });
+      const r = await add.mutateAsync({ name: name.trim(), email: email.trim(), ...choiceBody(role) });
       setResult({ link: r.inviteLink, name: r.member.name, emailSent: !!r.emailSent });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not add");
@@ -114,6 +122,19 @@ function AddMemberModal({ onClose }: { onClose: () => void }) {
                     </span>
                   </label>
                 ))}
+                {custom.length ? <p className="mt-2 text-xs font-semibold text-muted">Your roles</p> : null}
+                {custom.map((r) => (
+                  <label
+                    key={r.id}
+                    className={clsx("flex cursor-pointer items-start gap-2.5 rounded-lg border px-3 py-2", role === `c:${r.id}` ? "border-primary bg-primary-soft" : "border-line hover:bg-background")}
+                  >
+                    <input type="radio" name="role" className="mt-1 accent-primary" checked={role === `c:${r.id}`} onChange={() => setRole(`c:${r.id}`)} />
+                    <span>
+                      <span className="block text-sm font-semibold text-ink">{r.name}</span>
+                      <span className="block text-xs text-muted">{r.description || (r.base === "driver" ? "Driver app" : "Office app")}</span>
+                    </span>
+                  </label>
+                ))}
               </div>
             </fieldset>
           </div>
@@ -135,7 +156,8 @@ function AddMemberModal({ onClose }: { onClose: () => void }) {
 function MemberRow({ m, onInvite }: { m: TeamMemberDTO; onInvite: (link: string, name: string, emailSent: boolean) => void }) {
   const { me } = useAuth();
   const canManage = !m.isYou && assignableRoles(me!.user.role).includes(m.role);
-  const update = useTeamMutation((v: { role?: Role; active?: boolean }) => api.patch(`/team/${m.id}`, v));
+  const { data: customRoles = [] } = useCustomRoles();
+  const update = useTeamMutation((v: { role?: Role; customRoleId?: number; active?: boolean }) => api.patch(`/team/${m.id}`, v));
   const invite = useTeamMutation((v: { email?: string }) => api.post<{ inviteLink: string; emailSent?: boolean }>(`/team/${m.id}/invite`, v));
   const [error, setError] = useState<string | null>(null);
 
@@ -181,8 +203,8 @@ function MemberRow({ m, onInvite }: { m: TeamMemberDTO; onInvite: (link: string,
         {canManage && m.active ? (
           <select
             aria-label={`Role of ${m.name}`}
-            value={m.role}
-            onChange={(e) => run(update.mutateAsync({ role: e.target.value as Role }))}
+            value={choiceOf(m)}
+            onChange={(e) => run(update.mutateAsync(choiceBody(e.target.value)))}
             className="h-8 rounded-md border border-line bg-surface px-2 text-sm"
           >
             {ROLES.filter((r) => assignableRoles(me!.user.role).includes(r)).map((r) => (
@@ -190,9 +212,20 @@ function MemberRow({ m, onInvite }: { m: TeamMemberDTO; onInvite: (link: string,
                 {ROLE_LABEL[r]}
               </option>
             ))}
+            {customRoles.some((r) => assignableRoles(me!.user.role).includes(r.base)) ? (
+              <optgroup label="Your roles">
+                {customRoles
+                  .filter((r) => assignableRoles(me!.user.role).includes(r.base))
+                  .map((r) => (
+                    <option key={r.id} value={`c:${r.id}`}>
+                      {r.name}
+                    </option>
+                  ))}
+              </optgroup>
+            ) : null}
           </select>
         ) : (
-          <span className={clsx("rounded-full px-2.5 py-1 text-xs font-semibold", ROLE_STYLE[m.role])}>{ROLE_LABEL[m.role] ?? m.role}</span>
+          <span className={clsx("rounded-full px-2.5 py-1 text-xs font-semibold", ROLE_STYLE[m.role])}>{m.customRoleName ?? ROLE_LABEL[m.role] ?? m.role}</span>
         )}
       </td>
       <td className="px-4 py-3 text-sm text-slate-600">{status}</td>
@@ -285,7 +318,12 @@ export function TeamPage() {
       </section>
 
       <section className="mt-3 rounded-xl border border-line bg-surface p-4">
-        <h2 className="text-sm font-bold text-ink">What each role can do</h2>
+        <div className="flex items-center">
+          <h2 className="text-sm font-bold text-ink">What each role can do</h2>
+          <Link to="/settings/roles" className="ml-auto text-sm font-medium text-primary hover:underline">
+            Make your own roles →
+          </Link>
+        </div>
         <dl className="mt-2 grid gap-2 md:grid-cols-2 xl:grid-cols-5">
           {ROLES.map((r) => (
             <div key={r} className="rounded-lg bg-background p-3">

@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { can as roleCan, type MeDTO, type Permission } from "@aeoncare/shared";
+import { type MeDTO, type Permission } from "@aeoncare/shared";
 import { api, ApiError, AUTH_EXPIRED_EVENT } from "../lib/api.js";
 
 interface AuthValue {
@@ -62,7 +62,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value: AuthValue = {
     me,
     loading: isLoading,
-    can: (p) => roleCan(me?.user.role, p),
+    // The server sends the effective permissions (custom roles included).
+    can: (p) => !!me?.permissions.includes(p),
     signedIn,
     signOut,
   };
