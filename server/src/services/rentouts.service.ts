@@ -4,7 +4,7 @@ import { currentTenant } from "../lib/tenant.js";
 import { getAvailableQty } from "./availability.service.js";
 import { nextRentoutId } from "./numbering.service.js";
 import { recomputePricing } from "./pricing.service.js";
-import { notifyAssetsDelivered, notifyAssetsReceived } from "./notifications.service.js";
+import { notifyAssetsDelivered, notifyAssetsReceived, notifyBookingConfirmed } from "./notifications.service.js";
 import type {
   BookingStatus,
   DurationUnit,
@@ -415,6 +415,7 @@ export async function finalize(rentoutId: string, expectedType: RecordType): Pro
   if (existing.type !== expectedType) throw new HttpError(400, `Record is not a ${expectedType}`);
   assertTransitionAllowed(existing.status as BookingStatus, "Upcoming");
   await prisma.rentout.update({ where: { id: rentoutId }, data: { status: "Upcoming" } });
+  if (expectedType === "rentout" && existing.status === "Draft") await notifyBookingConfirmed(rentoutId);
   return (await getRentoutById(rentoutId))!;
 }
 
@@ -490,6 +491,7 @@ export async function convertToRentout(quotationId: string): Promise<RentoutDTO>
         : { create: {} },
     },
   });
+  await notifyBookingConfirmed(newId);
   return (await getRentoutById(newId))!;
 }
 

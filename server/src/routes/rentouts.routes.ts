@@ -7,6 +7,8 @@ import { currentTenant } from "../lib/tenant.js";
 import { prisma } from "../lib/prisma.js";
 import { deliver, listMovements, receive, serialOptions, setLineSerials, undoMovement } from "../services/rentoutFlow.service.js";
 import { recordPayment } from "../services/payments.service.js";
+import { listEmailLog, previewOrderEmail, sendOrderEmail } from "../services/alerts.service.js";
+import { EMAIL_EVENTS } from "@aeoncare/shared";
 import {
   list,
   listBookings,
@@ -168,6 +170,31 @@ router.post(
     if (input.paymentCents) made.push(await recordPayment(rentout.id, "payment", { ...base, amountCents: input.paymentCents }));
     if (input.depositCents) made.push(await recordPayment(rentout.id, "deposit", { ...base, amountCents: input.depositCents }));
     res.status(201).json(made);
+  }),
+);
+
+/** The order's Email button: preview a template filled in for this order, send it (edited), see what was sent. */
+const emailEvent = z.enum(EMAIL_EVENTS);
+router.get(
+  "/:id/email-preview",
+  h(async (req, res) => res.json(await previewOrderEmail(req.params.id, emailEvent.parse(req.query.event)))),
+);
+router.get(
+  "/:id/emails",
+  h(async (req, res) => {
+    const exists = await prisma.rentout.findUnique({ where: { id: req.params.id }, select: { id: true } });
+    if (!exists) throw new HttpError(404, "Rentout not found");
+    res.json(await listEmailLog(req.params.id));
+  }),
+);
+router.post(
+  "/:id/email",
+  h(async (req, res) => {
+    officeOnly();
+    const input = z
+      .object({ event: emailEvent, to: z.string().trim().max(200), subject: z.string().trim().min(1).max(200), body: z.string().trim().min(1).max(5000) })
+      .parse(req.body);
+    res.status(201).json(await sendOrderEmail(req.params.id, input));
   }),
 );
 

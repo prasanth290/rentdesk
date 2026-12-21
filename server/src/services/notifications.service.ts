@@ -3,6 +3,7 @@ import { prisma } from "../lib/prisma.js";
 import { HttpError } from "../lib/httpError.js";
 import { formatCentsINR, formatDDMMYYYY, todayInKolkata, TERMINAL_STATUSES } from "@aeoncare/shared";
 import type { NotificationCategory, NotificationDTO, NotificationType } from "@aeoncare/shared";
+import { OUT_STATUSES, autoEmail, getAlertSettings, runEmailReminders } from "./alerts.service.js";
 
 const notificationWithRelations = {
   include: { triggeredBy: true },
@@ -108,6 +109,7 @@ export async function notifyRentPaymentReceived(params: {
     relatedPaymentId: params.paymentId,
     triggeredById: params.triggeredById ?? null,
   });
+  await autoEmail("payment_received", params.rentoutId, `payment:${params.paymentId}`, { amount: formatCentsINR(params.amountCents) });
 }
 
 export async function notifyRefundMade(params: {
@@ -139,6 +141,7 @@ export async function notifyAssetsDelivered(params: { rentoutId: string; custome
     relatedRentoutId: params.rentoutId,
     relatedCustomerId: params.customerId,
   });
+  await autoEmail("delivered", params.rentoutId, `delivered:${params.rentoutId}`);
 }
 
 export async function notifyAssetsReceived(params: { rentoutId: string; customerId: number; customerName: string }): Promise<void> {
@@ -150,6 +153,56 @@ export async function notifyAssetsReceived(params: { rentoutId: string; customer
     relatedRentoutId: params.rentoutId,
     relatedCustomerId: params.customerId,
   });
+  await autoEmail("returned", params.rentoutId, `returned:${params.rentoutId}`);
+}
+
+/** Booking confirmation email when a rentout is created (or a quotation becomes one). */
+export async function notifyBookingConfirmed(rentoutId: string): Promise<void> {
+  await autoEmail("booking_confirmed", rentoutId, `booking_confirmed:${rentoutId}`);
+}
+
+/** In-app: items due back today, once per order. */
+export async function generateReturnDueNotifications(): Promise<number> {
+  const today = todayInKolkata();
+  const due = await prisma.rentout.findMany({
+    where: { type: "rentout", status: { in: OUT_STATUSES }, rentTo: { gte: today, lt: new Date(today.getTime() + 864e5) } },
+    include: { customer: true },
+  });
+  let created = 0;
+  for (const r of due) {
+    if (await prisma.notification.findFirst({ where: { type: "return_due", relatedRentoutId: r.id } })) continue;
+    await createNotification({
+      type: "return_due",
+      category: "rent",
+      title: "Return due today",
+      description: `${r.customer.name} should return the items for ${r.id} today (${formatDDMMYYYY(r.rentTo)}).`,
+      relatedRentoutId: r.id,
+      relatedCustomerId: r.customerId,
+    });
+    created++;
+  }
+  return created;
+}
+
+/** Orders past their return date with items still out become Overdue; one in-app alert each. */
+export async function markOverdue(alert: boolean): Promise<number> {
+  const today = todayInKolkata();
+  const late = await prisma.rentout.findMany({ where: { type: "rentout", status: { in: OUT_STATUSES }, rentTo: { lt: today } }, include: { customer: true } });
+  let created = 0;
+  for (const r of late) {
+    if (r.status === "Delivered" || r.status === "Ongoing") await prisma.rentout.update({ where: { id: r.id }, data: { status: "Overdue" } });
+    if (!alert || (await prisma.notification.findFirst({ where: { type: "overdue", relatedRentoutId: r.id } }))) continue;
+    await createNotification({
+      type: "overdue",
+      category: "rent",
+      title: "Overdue",
+      description: `${r.id} for ${r.customer.name} was due back on ${formatDDMMYYYY(r.rentTo)} and items are still out.`,
+      relatedRentoutId: r.id,
+      relatedCustomerId: r.customerId,
+    });
+    created++;
+  }
+  return created;
 }
 
 /** §3.1 scheduled check: one "Rent Starting" notification per rentout, the first time rent_from is reached. */
@@ -223,9 +276,17 @@ export async function generatePaymentReminderNotifications(): Promise<number> {
 
 export async function runScheduledNotificationChecks(): Promise<void> {
   try {
-    await generateRentStartingNotifications();
-    await generatePaymentReminderNotifications();
+    const s = await getAlertSettings();
+    if (s.inApp.rentStarting) await generateRentStartingNotifications();
+    if (s.inApp.paymentDue) await generatePaymentReminderNotifications();
+    if (s.inApp.returnDue) await generateReturnDueNotifications();
+    await markOverdue(s.inApp.overdue);
   } catch (err) {
     console.error("Scheduled notification check failed:", err);
+  }
+  try {
+    await runEmailReminders();
+  } catch (err) {
+    console.error("Scheduled reminder emails failed:", err);
   }
 }

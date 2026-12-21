@@ -32,6 +32,8 @@ import { DriverAccountPage, DriverJobPage, DriverJobsPage } from "./pages/Driver
 import { BillingPage } from "./pages/Settings/BillingPage.js";
 import { PlatformPage } from "./pages/Platform/PlatformPage.js";
 import { InvoicePage } from "./pages/Settings/InvoicePage.js";
+import { NotifyRemindPage } from "./pages/Settings/NotifyRemindPage.js";
+import { EmailTemplatesPage } from "./pages/Settings/EmailTemplatesPage.js";
 import { DocumentSettingsPage } from "./pages/Settings/DocumentSettingsPage.js";
 import { OrderPrintPage } from "./pages/Rentouts/OrderPrintPage.js";
 import { HomePage } from "./pages/Public/HomePage.js";
@@ -123,6 +125,8 @@ export default function App() {
             <Route path="/settings/team" element={<Allow permission="team.manage"><TeamPage /></Allow>} />
             <Route path="/settings/business" element={<BusinessProfilePage />} />
             <Route path="/settings/documents" element={<DocumentSettingsPage />} />
+            <Route path="/settings/notifications" element={<NotifyRemindPage />} />
+            <Route path="/settings/email-templates" element={<EmailTemplatesPage />} />
             <Route path="/settings/billing" element={<Allow permission="org.manage"><BillingPage /></Allow>} />
             <Route path="/platform" element={<PlatformPage />} />
             <Route path="/settings/users" element={<Navigate to="/settings/team" replace />} />

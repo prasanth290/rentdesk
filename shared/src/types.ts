@@ -566,6 +566,8 @@ export const NOTIFICATION_TYPES = [
   "assets_delivered",
   "rent_starting",
   "rent_payment_received",
+  "return_due",
+  "overdue",
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 

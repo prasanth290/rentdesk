@@ -11,6 +11,8 @@ const TYPE_ICON: Record<string, string> = {
   assets_delivered: "📤",
   rent_starting: "🗓️",
   rent_payment_received: "💰",
+  return_due: "📅",
+  overdue: "⚠️",
 };
 
 function timeAgo(iso: string): string {

@@ -52,7 +52,40 @@ model Organization {
   cancelAtPeriodEnd  Boolean   @default(false)
   /// Reminder emails already sent, e.g. "trial-3@2027-01-02" (so each goes once).
   billingNotices     String    @default("")
+  /// Notify & remind settings (JSON, see shared/src/alerts.ts). Empty = defaults.
+  alertSettings      String?
   createdAt          DateTime  @default(now())
+}
+
+/// A business's own wording for one customer email. Missing row = the built-in default.
+model EmailTemplate {
+  id             Int      @id @default(autoincrement())
+  organizationId Int      @default(0)
+  event          String
+  subject        String
+  body           String
+  updatedAt      DateTime @updatedAt
+
+  @@unique([organizationId, event])
+}
+
+/// Every email to a customer (or summary to the business): what, to whom, and whether it went.
+/// `key` makes automatic emails go once (e.g. "delivered:R100001").
+model EmailLog {
+  id             Int      @id @default(autoincrement())
+  organizationId Int      @default(0)
+  event          String
+  to             String
+  subject        String
+  status         String // sent | failed | skipped
+  detail         String?
+  rentoutId      String?
+  key            String?
+  createdAt      DateTime @default(now())
+
+  @@unique([organizationId, key])
+  @@index([organizationId, rentoutId])
+  @@index([organizationId, createdAt])
 }
 
 /// Login session. The cookie holds a random token; only its SHA-256 hash is stored here.
