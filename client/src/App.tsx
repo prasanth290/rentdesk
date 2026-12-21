@@ -37,6 +37,7 @@ import { NotifyRemindPage } from "./pages/Settings/NotifyRemindPage.js";
 import { EmailTemplatesPage } from "./pages/Settings/EmailTemplatesPage.js";
 import { DocumentSettingsPage } from "./pages/Settings/DocumentSettingsPage.js";
 import { OrderPrintPage } from "./pages/Rentouts/OrderPrintPage.js";
+import { ReturnReceiptPage } from "./pages/Rentouts/ReturnReceiptPage.js";
 import { HomePage } from "./pages/Public/HomePage.js";
 import { PricingPage } from "./pages/Public/PricingPage.js";
 import { ContactPage } from "./pages/Public/ContactPage.js";
@@ -92,6 +93,7 @@ export default function App() {
         <Route element={<RequireAuth />}>
           <Route path="/payments/:paymentId/receipt" element={<PaymentReceiptPage />} />
           <Route path="/rentouts/:id/print" element={<OrderPrintPage />} />
+          <Route path="/rentouts/:id/return-receipt" element={<ReturnReceiptPage />} />
           <Route path="/quotations/:id/print" element={<OrderPrintPage />} />
           <Route path="/settings/billing/invoices/:id" element={<Allow permission="org.manage"><InvoicePage /></Allow>} />
           <Route path="/platform/invoices/:id" element={<InvoicePage admin />} />

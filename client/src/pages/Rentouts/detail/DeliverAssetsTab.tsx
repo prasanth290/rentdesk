@@ -187,6 +187,7 @@ export function DeliverAssetsTab({ rentout }: { rentout: RentoutDTO }) {
       ) : null}
 
       <MovementHistory
+        rentoutId={rentout.id}
         title="Delivery history"
         movements={movements.filter((m) => m.kind === "deliver")}
         canUndo={can("deliveries.handle") && !["Cancelled", "Pending Cancel"].includes(rentout.status)}

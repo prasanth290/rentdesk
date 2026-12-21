@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useState } from "react";
 import clsx from "clsx";
 import { RETURN_CONDITIONS, RETURN_CONDITION_LABELS, todayISO, type RentoutDTO, type RentoutLineItemDTO, type ReturnCondition } from "@aeoncare/shared";
@@ -43,13 +44,17 @@ export function ReceiveAssetsTab({ rentout }: { rentout: RentoutDTO }) {
     setConfirm(true);
   }
 
+  const [lastReceipt, setLastReceipt] = useState<string | null>(null);
+
   async function submit() {
     setError(null);
     try {
-      await receive.mutateAsync({
+      const all = await receive.mutateAsync({
         payload: { items: chosen.map((li) => ({ lineItemId: li.id, qty: rowOf(li).qty, condition: rowOf(li).condition, note: rowOf(li).note || null })), at, note: note || null },
         photos,
       });
+      const latest = all.filter((m) => m.kind === "return").sort((a, b) => b.id - a.id)[0];
+      setLastReceipt(latest?.receiptNo ?? null);
       setConfirm(false);
       setRows({});
       setNote("");
@@ -152,7 +157,34 @@ export function ReceiveAssetsTab({ rentout }: { rentout: RentoutDTO }) {
         </div>
       ) : null}
 
+      {lastReceipt ? (
+        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-sage/40 bg-sage/10 px-4 py-3 text-sm">
+          <span className="font-medium text-ink">Return recorded · receipt {lastReceipt}</span>
+          <Link
+            to={`/rentouts/${rentout.id}/return-receipt?no=${encodeURIComponent(lastReceipt)}`}
+            target="_blank"
+            className="ml-auto rounded-lg bg-primary px-3 py-1.5 text-sm font-semibold text-white hover:bg-primary-dark"
+          >
+            Print receipt
+          </Link>
+          <button type="button" onClick={() => setLastReceipt(null)} aria-label="Dismiss" className="text-muted hover:text-ink">
+            ✕
+          </button>
+        </div>
+      ) : null}
+      {movements.some((m) => m.kind === "return") ? (
+        <div className="flex justify-end">
+          <Link
+            to={`/rentouts/${rentout.id}/return-receipt`}
+            target="_blank"
+            className="rounded-lg border border-line px-3 py-1.5 text-sm font-medium text-ink hover:bg-background"
+          >
+            Print all returns
+          </Link>
+        </div>
+      ) : null}
       <MovementHistory
+        rentoutId={rentout.id}
         title="Return history"
         movements={movements.filter((m) => m.kind === "return")}
         canUndo={can("deliveries.handle") && !["Cancelled", "Pending Cancel"].includes(rentout.status)}

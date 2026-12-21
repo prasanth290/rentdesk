@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useState } from "react";
 import { RETURN_CONDITION_LABELS, type RentoutMovementDTO } from "@aeoncare/shared";
 import { ConfirmDialog } from "../../../components/ConfirmDialog.js";
@@ -79,12 +80,14 @@ export function PhotoInput({ files, onChange }: { files: File[]; onChange: (f: F
 }
 
 export function MovementHistory({
+  rentoutId,
   title,
   movements,
   canUndo,
   undoing,
   onUndo,
 }: {
+  rentoutId: string;
   title: string;
   movements: RentoutMovementDTO[];
   canUndo: boolean;
@@ -117,7 +120,16 @@ export function MovementHistory({
                 {RETURN_CONDITION_LABELS[m.condition]}
               </span>
             ) : null}
-            {m.receiptNo ? <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">{m.receiptNo}</span> : null}
+            {m.receiptNo ? (
+              <Link
+                to={`/rentouts/${rentoutId}/return-receipt?no=${encodeURIComponent(m.receiptNo)}`}
+                target="_blank"
+                title="Print this return receipt"
+                className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600 hover:bg-primary-soft hover:text-primary"
+              >
+                🖨 {m.receiptNo}
+              </Link>
+            ) : null}
             {m.photoUrls.map((u) => (
               <a key={u} href={u} target="_blank" rel="noreferrer">
                 <img src={u} alt="Photo" className="h-8 w-8 rounded object-cover ring-1 ring-line" />
