@@ -93,7 +93,7 @@ export function SettingsPage() {
           aria-label="Search settings"
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          className="ml-auto h-9 w-72 rounded-lg border border-slate-300 px-3 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+          className="h-9 w-full rounded-lg sm:ml-auto sm:w-72 border border-slate-300 px-3 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
         />
       </div>
 

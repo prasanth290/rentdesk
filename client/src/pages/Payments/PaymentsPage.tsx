@@ -120,7 +120,7 @@ export function PaymentsPage() {
       <Header title="Payments" subtitle="Every payment across all rentouts" />
 
       <div className="mx-3 mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3">
-        <FloatInput label="Search order, reference or notes" type="search" className="w-80" value={q} onChange={(e) => setQ(e.target.value)} />
+        <FloatInput label="Search order, reference or notes" type="search" className="w-full sm:w-80" value={q} onChange={(e) => setQ(e.target.value)} />
         {filtered ? (
           <span className="flex items-center gap-2 text-xs">
             {purpose ? <span className="rounded-full bg-primary-soft px-2.5 py-1 font-semibold text-primary">{PURPOSE_LABEL[purpose]}</span> : null}

@@ -299,7 +299,8 @@ export function TeamPage() {
         {isLoading ? (
           <p className="p-8 text-center text-sm text-muted">Loading…</p>
         ) : (
-          <table className="w-full text-sm">
+          <div className="overflow-x-auto">
+          <table className="w-full min-w-[640px] text-sm">
             <thead className="bg-tablehead">
               <tr className="text-left text-xs font-semibold text-slate-600">
                 <th className="px-4 py-3">Member</th>
@@ -314,6 +315,7 @@ export function TeamPage() {
               ))}
             </tbody>
           </table>
+          </div>
         )}
       </section>
 
@@ -324,7 +326,7 @@ export function TeamPage() {
             Make your own roles →
           </Link>
         </div>
-        <dl className="mt-2 grid gap-2 md:grid-cols-2 xl:grid-cols-5">
+        <dl className="mt-2 grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
           {ROLES.map((r) => (
             <div key={r} className="rounded-lg bg-background p-3">
               <dt>

@@ -145,7 +145,7 @@ export function SettingsListPage() {
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && add()}
           maxLength={100}
-          className="h-10 w-72 rounded-lg border border-slate-300 px-3 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+          className="h-10 w-full rounded-lg sm:w-72 border border-slate-300 px-3 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
         />
         {kind === "users" ? (
           <select aria-label="Role" value={role} onChange={(e) => setRole(e.target.value)} className="h-10 rounded-lg border border-slate-300 px-2 text-sm">

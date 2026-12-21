@@ -1,3 +1,4 @@
+import { useState } from "react";
 import clsx from "clsx";
 import { addDays, addMonths, addWeeks, addYears, format } from "date-fns";
 import type { RecordType } from "@aeoncare/shared";
@@ -56,6 +57,7 @@ function CalendarBody() {
     setView("day");
   };
 
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const { start, end } = viewRange(gridView, anchor);
   const title =
     gridView === "month"
@@ -65,15 +67,30 @@ function CalendarBody() {
         : format(anchor, "EEEE, d MMMM yyyy");
 
   return (
-    <div className="mx-3 mt-3 flex min-h-[640px] overflow-hidden rounded-xl border border-line bg-surface">
-      <aside className="flex w-56 shrink-0 flex-col gap-5 border-r border-line p-3">
-        <CreateNewButton />
-        <StatusFilterPanel />
+    <div className="mx-3 mt-3 flex min-h-[640px] flex-col overflow-hidden rounded-xl border border-line bg-surface lg:flex-row">
+      <aside className="flex shrink-0 flex-col gap-3 border-b border-line p-3 lg:w-56 lg:gap-5 lg:border-b-0 lg:border-r">
+        <div className="flex gap-2">
+          <div className="flex-1">
+            <CreateNewButton />
+          </div>
+          {/* On phones the status list folds away so the calendar gets the width. */}
+          <button
+            type="button"
+            onClick={() => setFiltersOpen((v) => !v)}
+            aria-expanded={filtersOpen}
+            className="rounded-lg border border-line px-3 text-sm font-semibold text-ink lg:hidden"
+          >
+            Status {filtersOpen ? "▴" : "▾"}
+          </button>
+        </div>
+        <div className={clsx(filtersOpen ? "block" : "hidden", "lg:block")}>
+          <StatusFilterPanel />
+        </div>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line px-3 py-2.5">
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             <span className="mr-1 text-xs text-muted">Show</span>
             {SHOW.map((s) => {
               const on = recordTypes.includes(s.type);
@@ -116,7 +133,7 @@ function CalendarBody() {
           </div>
 
           {isGrid ? (
-            <div className="flex items-center gap-1 border-l border-line pl-4">
+            <div className="flex flex-wrap items-center gap-1 lg:border-l lg:border-line lg:pl-4">
               <NavButton label={gridView === "day" ? "Previous week" : "Previous year"} onClick={() => jump(-1)}>
                 «
               </NavButton>

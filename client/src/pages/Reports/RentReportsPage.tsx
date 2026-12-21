@@ -36,7 +36,7 @@ export function RentReportsPage() {
   const [statuses, setStatuses] = useState<BookingStatus[]>([]);
   const [includeCancelled, setIncludeCancelled] = useState(false);
   const [q, setQ] = useState("");
-  const [panelOpen, setPanelOpen] = useState(true);
+  const [panelOpen, setPanelOpen] = useState(() => !window.matchMedia("(max-width: 767px)").matches);
 
   const { data: branches = [] } = useBranches();
   const { data: users = [] } = useUsers();
@@ -115,9 +115,9 @@ export function RentReportsPage() {
         </div>
       </div>
 
-      <div className="mx-3 mt-3 flex items-start gap-3">
+      <div className="mx-3 mt-3 flex flex-col gap-3 md:flex-row md:items-start">
         {panelOpen ? (
-          <aside className="w-64 shrink-0 rounded-xl border border-line bg-surface print:hidden">
+          <aside className="w-full shrink-0 rounded-xl border border-line bg-surface print:hidden md:w-64">
             <div className="flex items-center gap-2 border-b border-line px-4 py-3">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
                 <path d="M4 6h16M7 12h10M10 18h4" />
@@ -190,7 +190,7 @@ export function RentReportsPage() {
             </div>
           </aside>
         ) : (
-          <button type="button" onClick={() => setPanelOpen(true)} className="rounded-xl border border-line bg-surface px-3 py-2 text-xs font-semibold text-primary print:hidden">
+          <button type="button" onClick={() => setPanelOpen(true)} className="self-start rounded-xl border border-line bg-surface px-3 py-2 text-xs font-semibold text-primary print:hidden">
             › Filters
           </button>
         )}
@@ -204,7 +204,7 @@ export function RentReportsPage() {
           </div>
 
           <div className="mt-3 flex items-center gap-3">
-            <FloatInput label={isOrder ? "Search order, customer, mobile" : `Search ${group.col.toLowerCase()}`} type="search" className="w-80" value={q} onChange={(e) => setQ(e.target.value)} />
+            <FloatInput label={isOrder ? "Search order, customer, mobile" : `Search ${group.col.toLowerCase()}`} type="search" className="w-full sm:w-80" value={q} onChange={(e) => setQ(e.target.value)} />
             {isFetching && !isLoading ? <span className="text-xs text-muted">Updating…</span> : null}
           </div>
 

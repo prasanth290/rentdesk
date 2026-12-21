@@ -112,7 +112,34 @@ function pathMatches(pathname: string, to: string) {
 
 /* ---------- component ---------- */
 
-export function Sidebar({ collapsed, onToggleCollapsed }: { collapsed: boolean; onToggleCollapsed: () => void }) {
+/** Phone top bar: opens the menu drawer, shows the business and the bell. */
+export function MobileTopBar({ onMenu }: { onMenu: () => void }) {
+  const { me } = useAuth();
+  const navigate = useNavigate();
+  const { data } = useNotifications({}, { refetchInterval: 30000 });
+  const unread = data?.unreadCount ?? 0;
+  return (
+    <div className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b border-line bg-surface px-2">
+      <button type="button" onClick={onMenu} aria-label="Open menu" className="rounded-md p-2 text-ink hover:bg-background">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+          <path d="M4 6h16M4 12h16M4 18h16" />
+        </svg>
+      </button>
+      <OrgLogo name={me?.organization.name ?? PRODUCT.name} logoUrl={me?.organization.logoUrl} size={28} />
+      <span className="min-w-0 flex-1 truncate text-sm font-bold text-primary">{me?.organization.name}</span>
+      <button type="button" onClick={() => navigate("/notifications")} aria-label="Notifications" className="relative rounded-md p-2 text-muted hover:bg-background hover:text-ink">
+        {I.bell}
+        {unread > 0 && (
+          <span className="absolute right-0.5 top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-coral px-1 text-[10px] font-semibold leading-none text-white">
+            {unread > 99 ? "99+" : unread}
+          </span>
+        )}
+      </button>
+    </div>
+  );
+}
+
+export function Sidebar({ collapsed, onToggleCollapsed, mobile = false }: { collapsed: boolean; onToggleCollapsed: () => void; mobile?: boolean }) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const [query, setQuery] = useState("");
@@ -156,7 +183,7 @@ export function Sidebar({ collapsed, onToggleCollapsed }: { collapsed: boolean; 
       aria-label="Primary"
       className={clsx(
         "flex h-full shrink-0 flex-col border-r border-line bg-surface transition-[width] duration-150",
-        collapsed ? "w-[68px]" : "w-[232px]",
+        collapsed ? "w-[68px]" : mobile ? "w-[272px] max-w-[85vw] shadow-xl" : "w-[232px]",
       )}
     >
       {/* brand + utilities */}
@@ -187,10 +214,17 @@ export function Sidebar({ collapsed, onToggleCollapsed }: { collapsed: boolean; 
         <button
           type="button"
           onClick={onToggleCollapsed}
-          title={collapsed ? "Expand menu" : "Collapse menu"}
+          title={mobile ? "Close menu" : collapsed ? "Expand menu" : "Collapse menu"}
+          aria-label={mobile ? "Close menu" : collapsed ? "Expand menu" : "Collapse menu"}
           className="rounded-md p-1.5 text-muted hover:bg-background hover:text-ink"
         >
-          {I.collapse}
+          {mobile ? (
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          ) : (
+            I.collapse
+          )}
         </button>
       </div>
 

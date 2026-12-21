@@ -86,7 +86,7 @@ export function TableCard<T>({
         ) : null}
 
         <div className="ml-auto flex items-center gap-2 text-muted">
-          <span>Items per page :</span>
+          <span className="hidden sm:inline">Items per page :</span>
           <select
             value={pageSize}
             onChange={(e) => setPageSize(Number(e.target.value))}

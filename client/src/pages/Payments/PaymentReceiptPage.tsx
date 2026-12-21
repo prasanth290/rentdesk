@@ -48,7 +48,7 @@ export function PaymentReceiptPage() {
           Print / Save as PDF
         </button>
       </div>
-      <article className="mx-auto max-w-2xl rounded-xl border border-line bg-surface p-10 print:rounded-none print:border-0 print:p-0">
+      <article className="mx-auto max-w-2xl rounded-xl border border-line bg-surface p-4 sm:p-10 print:rounded-none print:border-0 print:p-0">
         <header className="flex items-start justify-between border-b-2 border-primary pb-5">
           <div className="flex items-start gap-3">
             <OrgLogo name={org?.name ?? ""} logoUrl={org?.logoUrl} size={48} />

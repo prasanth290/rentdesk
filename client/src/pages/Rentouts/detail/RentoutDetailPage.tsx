@@ -62,7 +62,7 @@ export function RentoutDetailPage({ basePath }: { basePath: "/rentouts" | "/quot
     <>
       <Header
         title={
-          <span className="flex items-center gap-3">
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <button type="button" onClick={() => navigate(basePath)} className="text-sm font-normal text-muted hover:text-ink">
               ← {basePath === "/rentouts" ? "Rentouts" : "Quotations"}
             </button>

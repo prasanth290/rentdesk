@@ -209,7 +209,7 @@ export function TasksPage() {
         <button type="button" onClick={() => setCreating(true)} className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-primary-dark">
           <span className="text-base leading-none">+</span> Task
         </button>
-        <FloatInput label="Search tasks or order number" type="search" className="w-72" value={q} onChange={(e) => setQ(e.target.value)} />
+        <FloatInput label="Search tasks or order number" type="search" className="w-full sm:w-72" value={q} onChange={(e) => setQ(e.target.value)} />
         <div className="flex overflow-hidden rounded-md border border-line">
           {VIEWS.map((v) => (
             <button key={v.id} type="button" onClick={() => setView(v.id)} className={clsx("px-3 py-2 text-sm font-semibold", view === v.id ? "bg-primary text-white" : "text-ink hover:bg-background")}>

@@ -175,7 +175,7 @@ export function AssetPerformancePage() {
 
           <section className="overflow-hidden rounded-xl border border-line bg-surface">
             <div className="flex items-center gap-3 border-b border-line px-4 py-3">
-              <FloatInput label="Search assets" type="search" className="w-72" value={q} onChange={(e) => setQ(e.target.value)} />
+              <FloatInput label="Search assets" type="search" className="w-full sm:w-72" value={q} onChange={(e) => setQ(e.target.value)} />
               {health ? (
                 <button type="button" onClick={() => setHealth(null)} className="rounded-full bg-primary-soft px-2.5 py-1 text-xs font-semibold text-primary">
                   {health} ×

@@ -27,7 +27,7 @@ export function CustomersPage() {
         <Link to="/customers/new" className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-primary-dark">
           <span className="text-base leading-none">+</span> Customer
         </Link>
-        <FloatInput label="Search name, mobile or email" type="search" className="w-80" value={q} onChange={(e) => setQ(e.target.value)} />
+        <FloatInput label="Search name, mobile or email" type="search" className="w-full sm:w-80" value={q} onChange={(e) => setQ(e.target.value)} />
         <FloatSelect
           label="Show"
           className="w-44"

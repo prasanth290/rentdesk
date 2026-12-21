@@ -67,7 +67,7 @@ export function AssetsPage() {
         <Link to="/assets/new" className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-primary-dark">
           <span className="text-base leading-none">+</span> Asset
         </Link>
-        <FloatInput label="Search name or barcode" type="search" className="w-72" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <FloatInput label="Search name or barcode" type="search" className="w-full sm:w-72" value={search} onChange={(e) => setSearch(e.target.value)} />
         <Toggle checked={showRevenue} onChange={setShowRevenue}>
           Show total revenue
         </Toggle>

@@ -18,13 +18,13 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 
 function Card({ icon, title, badge, children, className }: { icon: ReactNode; title: string; badge?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={clsx("rounded-xl border border-line bg-surface", className)}>
-      <header className="flex items-center gap-2.5 border-b border-line px-4 py-3">
+    <section className={clsx("min-w-0 rounded-xl border border-line bg-surface", className)}>
+      <header className="flex flex-wrap items-center gap-2.5 border-b border-line px-4 py-3">
         <span className="flex h-7 w-7 items-center justify-center rounded-md bg-primary-soft text-primary">{icon}</span>
         <h3 className="text-sm font-semibold text-ink">{title}</h3>
         {badge ? <span className="ml-auto">{badge}</span> : null}
       </header>
-      <div className="p-4">{children}</div>
+      <div className="overflow-x-auto p-4">{children}</div>
     </section>
   );
 }
@@ -254,7 +254,7 @@ function AssetForm({ initial, onSaved }: { initial: AssetDraft; onSaved: (create
               ))}
             </div>
           </div>
-          <div className="flex flex-col justify-center [&>label]:h-6">
+          <div className="flex flex-col justify-center gap-1.5 [&>label]:min-h-6">
             <Check label="No inventory tracking" checked={draft.noInventoryTracking} onChange={(v) => patch({ noInventoryTracking: v })} />
             <Check label="Enable serial number" checked={draft.enableSerialNumber} onChange={(v) => patch({ enableSerialNumber: v })} />
           </div>
@@ -302,7 +302,7 @@ function AssetForm({ initial, onSaved }: { initial: AssetDraft; onSaved: (create
                           aria-label={`Quantity at ${b.name}`}
                           value={qtyFor(b.id)}
                           onChange={(e) => setQty(b.id, Math.max(0, Math.floor(Number(e.target.value) || 0)))}
-                          className="num h-9 w-28 rounded-lg border border-slate-300 px-3 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                          className="num h-9 w-20 rounded-lg border border-slate-300 px-3 sm:w-28 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
                         />
                       </td>
                       <td className="px-3 py-2">
@@ -314,7 +314,7 @@ function AssetForm({ initial, onSaved }: { initial: AssetDraft; onSaved: (create
                           aria-label={`In repair at ${b.name}`}
                           value={repairFor(b.id)}
                           onChange={(e) => setRepair(b.id, Math.floor(Number(e.target.value) || 0))}
-                          className="num h-9 w-20 rounded-lg border border-slate-300 px-3 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary disabled:bg-slate-50"
+                          className="num h-9 w-16 rounded-lg border border-slate-300 px-3 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary disabled:bg-slate-50 sm:w-20"
                         />
                       </td>
                       <td className="num px-3 py-2 text-right font-semibold text-primary">{qtyFor(b.id) - repairFor(b.id)}</td>
@@ -353,7 +353,7 @@ function AssetForm({ initial, onSaved }: { initial: AssetDraft; onSaved: (create
                 {draft.images.map((img, i) => (
                   <li key={img.url} className="group relative h-16 w-16 overflow-hidden rounded-lg border border-line">
                     <img src={img.url} alt="" className="h-full w-full object-cover" />
-                    <button type="button" aria-label="Remove image" onClick={() => patch({ images: draft.images.filter((_, j) => j !== i) })} className="absolute right-0.5 top-0.5 hidden h-5 w-5 rounded-full bg-black/60 text-xs text-white group-hover:block">
+                    <button type="button" aria-label="Remove image" onClick={() => patch({ images: draft.images.filter((_, j) => j !== i) })} className="absolute right-0.5 top-0.5 h-5 w-5 rounded-full bg-black/60 text-xs text-white sm:hidden sm:group-hover:block">
                       ×
                     </button>
                   </li>
@@ -362,7 +362,7 @@ function AssetForm({ initial, onSaved }: { initial: AssetDraft; onSaved: (create
                   <li key={s.preview} className="group relative h-16 w-16 overflow-hidden rounded-lg border border-dashed border-primary">
                     <img src={s.preview} alt="" className="h-full w-full object-cover opacity-80" />
                     <span className="absolute inset-x-0 bottom-0 bg-primary/80 text-center text-[9px] font-semibold text-white">new</span>
-                    <button type="button" aria-label="Remove image" onClick={() => setStaged((st) => st.filter((_, j) => j !== i))} className="absolute right-0.5 top-0.5 hidden h-5 w-5 rounded-full bg-black/60 text-xs text-white group-hover:block">
+                    <button type="button" aria-label="Remove image" onClick={() => setStaged((st) => st.filter((_, j) => j !== i))} className="absolute right-0.5 top-0.5 h-5 w-5 rounded-full bg-black/60 text-xs text-white sm:hidden sm:group-hover:block">
                       ×
                     </button>
                   </li>
@@ -374,7 +374,8 @@ function AssetForm({ initial, onSaved }: { initial: AssetDraft; onSaved: (create
 
         <section className="mt-5 overflow-hidden rounded-xl border border-line">
           <header className="bg-primary px-5 py-3.5 text-sm font-semibold text-white">Rental calculation method</header>
-          <table className="w-full text-sm">
+          <div className="overflow-x-auto">
+          <table className="w-full min-w-[520px] text-sm">
             <thead>
               <tr className="bg-tablehead text-left text-xs font-semibold text-slate-600">
                 <th className="w-48 px-4 py-2.5">Method</th>
@@ -440,6 +441,7 @@ function AssetForm({ initial, onSaved }: { initial: AssetDraft; onSaved: (create
               ))}
             </tbody>
           </table>
+          </div>
           <div className="flex items-center gap-3 px-4 py-2.5">
             {unusedMethods.length ? (
               <AddCircle label="Add calculation method" onClick={() => patch({ calculationMethods: [...draft.calculationMethods, { method: unusedMethods[0], price: 0, priceWithGst: 0 }] })} />
