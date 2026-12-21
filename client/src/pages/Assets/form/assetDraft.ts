@@ -44,6 +44,8 @@ export interface AssetDraft {
   images: { url: string; sortOrder: number }[];
   packageItems: PackageItemDTO[];
   assetLinks: AssetLinkDTO[];
+  /** Custom attribute values by attribute id (Settings → Attributes). */
+  attributes: Record<number, string>;
 }
 
 export const EMPTY_DRAFT: AssetDraft = {
@@ -68,6 +70,7 @@ export const EMPTY_DRAFT: AssetDraft = {
   images: [],
   packageItems: [],
   assetLinks: [],
+  attributes: {},
 };
 
 export function draftFromAsset(asset: AssetDTO): AssetDraft {
@@ -103,6 +106,7 @@ export function draftFromAsset(asset: AssetDTO): AssetDraft {
     images: asset.images.map((i) => ({ url: i.url, sortOrder: i.sortOrder })),
     packageItems: asset.packageItems,
     assetLinks: asset.assetLinks,
+    attributes: Object.fromEntries((asset.attributes ?? []).map((a) => [a.attributeId, a.value])),
   };
 }
 
@@ -138,5 +142,8 @@ export function toPayload(draft: AssetDraft) {
     packageItems: draft.packageItems,
     assetLinks: draft.assetLinks,
     stocks: draft.stocks,
+    attributes: Object.entries(draft.attributes)
+      .map(([attributeId, value]) => ({ attributeId: Number(attributeId), value: value.trim() }))
+      .filter((a) => a.value),
   };
 }

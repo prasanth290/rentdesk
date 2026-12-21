@@ -7,6 +7,7 @@ import { SignaturePad, type SignaturePadHandle } from "../../components/form/Sig
 import { useUnsavedGuard } from "../../components/form/UnsavedGuard.js";
 import { api } from "../../lib/api.js";
 import { useBranches } from "../../hooks/useAssets.js";
+import { useListNames } from "../../hooks/useSettings.js";
 import {
   useCreateCustomer,
   useCreateCustomerCategory,
@@ -17,7 +18,6 @@ import {
   type CustomerInput,
 } from "../../hooks/useCustomers.js";
 
-const ADDRESS_TYPES = ["Home", "Office", "Hospital", "Other"];
 
 const emptyAddress = (first = false): CustomerAddressDTO => ({
   addressLine1: "",
@@ -136,6 +136,7 @@ function CustomerForm({ customer, onSavedNew }: { customer?: CustomerDTO; onSave
     }));
 
   const { data: branches = [] } = useBranches();
+  const addressTypes = useListNames("address-types");
   const createCustomer = useCreateCustomer();
   const updateCustomer = useUpdateCustomer(customer?.id ?? -1);
   const deleteDoc = useDeleteCustomerDocument(customer?.id ?? -1);
@@ -298,7 +299,7 @@ function CustomerForm({ customer, onSavedNew }: { customer?: CustomerDTO; onSave
             ))}
           </div>
           <datalist id="address-types">
-            {ADDRESS_TYPES.map((t) => (
+            {addressTypes.map((t) => (
               <option key={t} value={t} />
             ))}
           </datalist>

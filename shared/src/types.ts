@@ -118,6 +118,8 @@ export interface AssetDTO {
   images: AssetImageDTO[];
   calculationMethods: CalculationMethodDTO[];
   packageItems: PackageItemDTO[];
+  /** Custom attributes (Settings → Attributes) that have a value on this asset. */
+  attributes: AssetAttributeDTO[];
   assetLinks: AssetLinkDTO[];
   stocks: StockDTO[];
   totalQuantity: number;
@@ -795,8 +797,32 @@ export interface AssetPerformanceDTO {
   totals: { units: number; revenueCents: number; utilisation: number };
 }
 
-export const LOOKUP_KINDS = ["branches", "categories", "brands", "customer-categories", "expense-categories", "users"] as const;
+export const LOOKUP_KINDS = [
+  "branches", "categories", "brands", "customer-categories", "expense-categories", "users",
+  "units", "models", "attributes", "address-types", "sources", "transport-types",
+] as const;
 export type LookupKind = (typeof LOOKUP_KINDS)[number];
+
+/** Pick-lists stored as ListItem rows (the rest have their own tables). */
+export const TEXT_LIST_KINDS = ["units", "models", "attributes", "address-types", "sources", "transport-types"] as const;
+export type TextListKind = (typeof TEXT_LIST_KINDS)[number];
+
+/** What a new business starts with. */
+export const LIST_DEFAULTS: Record<TextListKind, string[]> = {
+  units: ["Piece", "Set", "Pair", "Box", "Unit", "Kg", "Litre"],
+  models: [],
+  attributes: [],
+  "address-types": ["Home", "Office", "Site", "Other"],
+  sources: ["Walk-in", "Phone call", "Website", "Referral", "Social media"],
+  "transport-types": ["Delivery", "Customer Pickup"],
+};
+
+/** A custom attribute's value on an asset, e.g. { attributeId: 3, name: "Colour", value: "Red" }. */
+export interface AssetAttributeDTO {
+  attributeId: number;
+  name: string;
+  value: string;
+}
 
 export interface LookupItemDTO {
   id: number;

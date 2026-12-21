@@ -263,6 +263,7 @@ model Asset {
   packageItems       PackageItem[]
   assetLinks         AssetLink[]
   stocks             Stock[]
+  attributeValues    AssetAttributeValue[]
   lineItems          RentoutLineItem[]
 
   adjustmentOrderItems AdjustmentOrderItem[]
@@ -862,6 +863,35 @@ model SubscriptionInvoice {
 
   @@index([organizationId, issuedAt])
   @@index([issuedAt])
+}
+
+/// A business's own pick-lists (Settings): units, models, attributes, address types, sources, transport types.
+/// Records store the chosen text, so a rename also renames it on existing records.
+model ListItem {
+  id              Int                   @id @default(autoincrement())
+  /// Tenant. Set automatically by the Prisma tenant extension (src/lib/prisma.ts).
+  organizationId  Int                   @default(0)
+  /// units | models | attributes | address-types | sources | transport-types
+  kind            String
+  name            String
+  createdAt       DateTime              @default(now())
+  attributeValues AssetAttributeValue[]
+
+  @@unique([organizationId, kind, name])
+  @@index([organizationId, kind])
+}
+
+/// The value of one custom attribute (a ListItem of kind "attributes") on one asset, e.g. Colour = Red.
+model AssetAttributeValue {
+  id          Int      @id @default(autoincrement())
+  assetId     Int
+  asset       Asset    @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  attributeId Int
+  attribute   ListItem @relation(fields: [attributeId], references: [id], onDelete: Cascade)
+  value       String
+
+  @@unique([assetId, attributeId])
+  @@index([attributeId])
 }
 
 /// Product-wide key/value settings (not per business), e.g. Razorpay plan ids.

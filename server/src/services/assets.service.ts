@@ -13,6 +13,7 @@ const assetWithRelations = {
     assetLinks: true,
     stocks: { include: { branch: true } },
     lineItems: true,
+    attributeValues: { include: { attribute: true }, orderBy: { attribute: { name: "asc" as const } } },
   },
 } satisfies Prisma.AssetDefaultArgs;
 
@@ -53,6 +54,7 @@ export function toAssetDTO(asset: AssetWithRelations, outByAsset: Map<number, nu
       priceWithGstCents: c.priceWithGstCents,
     })),
     packageItems: asset.packageItems.map((p) => ({ id: p.id, name: p.name, quantity: p.quantity })),
+    attributes: asset.attributeValues.map((v) => ({ attributeId: v.attributeId, name: v.attribute.name, value: v.value })),
     assetLinks: asset.assetLinks.map((l) => ({ id: l.id, label: l.label, url: l.url })),
     stocks: asset.stocks.map((s) => ({
       branchId: s.branchId,

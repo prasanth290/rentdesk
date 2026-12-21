@@ -16,7 +16,7 @@ import { HttpError } from "./httpError.js";
 const ROOT = new Set<string>([
   "Branch", "Category", "Brand", "User", "CustomerCategory", "Customer", "Asset", "Supplier",
   "AdjustmentOrder", "TransferOrder", "PurchaseOrder", "ReturnOrder", "Rentout", "Payment",
-  "ExpenseCategory", "Expense", "Notification", "AuditLog", "Task", "BillingEvent", "SubscriptionInvoice",
+  "ExpenseCategory", "Expense", "Notification", "AuditLog", "Task", "BillingEvent", "SubscriptionInvoice", "ListItem",
 ]);
 
 const CHILD: Record<string, (org: number) => object> = {
@@ -37,6 +37,7 @@ const CHILD: Record<string, (org: number) => object> = {
   RentoutLineItem: (o) => ({ rentout: { organizationId: o } }),
   RentoutPricing: (o) => ({ rentout: { organizationId: o } }),
   ExpenseBill: (o) => ({ expense: { organizationId: o } }),
+  AssetAttributeValue: (o) => ({ asset: { organizationId: o } }),
 };
 
 const WHERE_OPS = new Set([
@@ -92,6 +93,7 @@ const REFS: Record<string, Record<string, string>> = {
   CalculationMethod: { assetId: "Asset" },
   PackageItem: { assetId: "Asset" },
   AssetLink: { assetId: "Asset" },
+  AssetAttributeValue: { assetId: "Asset", attributeId: "ListItem" },
   Stock: { assetId: "Asset", branchId: "Branch" },
   AdjustmentOrder: { branchId: "Branch", createdById: "User" },
   AdjustmentOrderItem: { adjustmentOrderId: "AdjustmentOrder", assetId: "Asset" },
@@ -116,7 +118,7 @@ const REFS: Record<string, Record<string, string>> = {
 
 /** Nested `create` lists the services use, so their rows get the same reference check. */
 const NESTED: Record<string, Record<string, string>> = {
-  Asset: { stocks: "Stock" },
+  Asset: { stocks: "Stock", attributeValues: "AssetAttributeValue" },
   PurchaseOrder: { items: "PurchaseOrderItem" },
   ReturnOrder: { items: "ReturnOrderItem" },
   TransferOrder: { items: "TransferOrderItem" },
@@ -126,7 +128,7 @@ const NESTED: Record<string, Record<string, string>> = {
 
 const LABEL: Record<string, string> = {
   CustomerCategory: "Customer category", ExpenseCategory: "Expense category", PurchaseOrder: "Purchase order",
-  TransferOrder: "Transfer order", ReturnOrder: "Return order", AdjustmentOrder: "Adjustment order", User: "Team member",
+  TransferOrder: "Transfer order", ListItem: "Attribute", ReturnOrder: "Return order", AdjustmentOrder: "Adjustment order", User: "Team member",
 };
 
 const base = new PrismaClient();

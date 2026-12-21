@@ -64,6 +64,12 @@ export async function getAsset(req: Request, res: Response, next: NextFunction) 
   }
 }
 
+/** Non-empty attribute values, one per attribute. */
+function attributeRows(list: { attributeId: number; value: string }[]) {
+  const seen = new Set<number>();
+  return list.filter((a) => a.value && !seen.has(a.attributeId) && seen.add(a.attributeId)).map((a) => ({ attributeId: a.attributeId, value: a.value }));
+}
+
 export async function createAsset(req: Request, res: Response, next: NextFunction) {
   try {
     const input = assetInputSchema.parse(req.body);
@@ -91,6 +97,7 @@ export async function createAsset(req: Request, res: Response, next: NextFunctio
         packageItems: { create: input.packageItems },
         assetLinks: { create: input.assetLinks },
         stocks: { create: input.stocks },
+        attributeValues: { create: attributeRows(input.attributes) },
       },
       ...assetInclude,
     });
@@ -112,6 +119,7 @@ export async function updateAsset(req: Request, res: Response, next: NextFunctio
       await tx.packageItem.deleteMany({ where: { assetId: id } });
       await tx.assetLink.deleteMany({ where: { assetId: id } });
       await tx.stock.deleteMany({ where: { assetId: id } });
+      await tx.assetAttributeValue.deleteMany({ where: { assetId: id } });
 
       return tx.asset.update({
         where: { id },
@@ -136,6 +144,7 @@ export async function updateAsset(req: Request, res: Response, next: NextFunctio
           packageItems: { create: input.packageItems },
           assetLinks: { create: input.assetLinks },
           stocks: { create: input.stocks },
+          attributeValues: { create: attributeRows(input.attributes) },
         },
         ...assetInclude,
       });

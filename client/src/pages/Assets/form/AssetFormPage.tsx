@@ -8,8 +8,11 @@ import { api } from "../../../lib/api.js";
 import { computePriceWithGst } from "../../../lib/pricing.js";
 import { useAsset, useBranches, useBrands, useCategories, useCreateAsset, useCreateLookup, useUpdateAsset } from "../../../hooks/useAssets.js";
 import { EMPTY_DRAFT, draftFromAsset, toPayload, type AssetDraft } from "./assetDraft.js";
+import { useListNames, useLookup } from "../../../hooks/useSettings.js";
 
-const UNITS = ["Piece", "Set", "Pair", "Box", "Unit", "Kg", "Litre"];
+/** Keep the current value selectable even if it was removed from the list. */
+const withCurrent = (list: string[], current: string) => (!current || list.includes(current) ? list : [current, ...list]);
+
 const GST_RATES = [0, 5, 12, 18, 28];
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -105,6 +108,9 @@ function Check({ label, checked, onChange }: { label: string; checked: boolean; 
 
 function AssetForm({ initial, onSaved }: { initial: AssetDraft; onSaved: (createAnother: boolean) => void }) {
   const [draft, setDraft] = useState<AssetDraft>(initial);
+  const units = useListNames("units");
+  const models = useListNames("models");
+  const attributeDefs = useLookup("attributes").data ?? [];
   const patch = (p: Partial<AssetDraft>) => setDraft((d) => ({ ...d, ...p }));
   const { data: branches = [] } = useBranches();
   const createAsset = useCreateAsset();
@@ -193,14 +199,20 @@ function AssetForm({ initial, onSaved }: { initial: AssetDraft; onSaved: (create
           <FloatInput label="Barcode" value={draft.barcode} onChange={(e) => patch({ barcode: e.target.value })} />
           <FloatInput label="Purchase price" type="number" min={0} step="0.01" suffix="₹" value={draft.purchasePrice} onChange={(e) => patch({ purchasePrice: e.target.value })} />
           <FloatSelect label="Unit" value={draft.unit} onChange={(e) => patch({ unit: e.target.value })}>
-            {(UNITS.includes(draft.unit) || !draft.unit ? UNITS : [draft.unit, ...UNITS]).map((u) => (
+            <option value="" />
+            {withCurrent(units, draft.unit).map((u) => (
               <option key={u}>{u}</option>
             ))}
           </FloatSelect>
 
           <FloatTextarea label="Description" className="col-span-2 row-span-2 [&_textarea]:h-full" value={draft.description} onChange={(e) => patch({ description: e.target.value })} />
           <LookupSelect label="Brand" kind="brands" value={draft.brandId} onChange={(brandId) => patch({ brandId })} />
-          <FloatInput label="Model" value={draft.model} onChange={(e) => patch({ model: e.target.value })} />
+          <FloatInput label="Model" list="asset-models" value={draft.model} onChange={(e) => patch({ model: e.target.value })} />
+          <datalist id="asset-models">
+            {models.map((m) => (
+              <option key={m} value={m} />
+            ))}
+          </datalist>
           <LookupSelect label="Category" kind="categories" value={draft.categoryId} onChange={(categoryId) => patch({ categoryId })} />
           <FloatInput label="HSN Code" value={draft.hsnCode} onChange={(e) => patch({ hsnCode: e.target.value })} />
 
@@ -239,6 +251,15 @@ function AssetForm({ initial, onSaved }: { initial: AssetDraft; onSaved: (create
             <Check label="No inventory tracking" checked={draft.noInventoryTracking} onChange={(v) => patch({ noInventoryTracking: v })} />
             <Check label="Enable serial number" checked={draft.enableSerialNumber} onChange={(v) => patch({ enableSerialNumber: v })} />
           </div>
+          {attributeDefs.map((a) => (
+            <FloatInput
+              key={a.id}
+              label={a.name}
+              maxLength={200}
+              value={draft.attributes[a.id] ?? ""}
+              onChange={(e) => patch({ attributes: { ...draft.attributes, [a.id]: e.target.value } })}
+            />
+          ))}
         </div>
 
         <div className="mt-5 grid gap-4 lg:grid-cols-2">

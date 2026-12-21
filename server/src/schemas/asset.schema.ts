@@ -45,6 +45,8 @@ export const assetInputSchema = z.object({
   packageItems: z.array(packageItemSchema).default([]),
   assetLinks: z.array(assetLinkSchema).default([]),
   stocks: z.array(stockInputSchema).default([]),
+  /** Custom attribute values; an empty value removes it. */
+  attributes: z.array(z.object({ attributeId: z.number().int(), value: z.string().trim().max(200) })).default([]),
 });
 
 export type AssetInput = z.infer<typeof assetInputSchema>;

@@ -1,6 +1,6 @@
 import { Router, type Request } from "express";
 import { z } from "zod";
-import { INDUSTRIES, PASSWORD_MIN, ROLE_PERMISSIONS, type MeDTO, type Role } from "@aeoncare/shared";
+import { INDUSTRIES, LIST_DEFAULTS, PASSWORD_MIN, ROLE_PERMISSIONS, type MeDTO, type Role } from "@aeoncare/shared";
 import { prisma } from "../lib/prisma.js";
 import { HttpError } from "../lib/httpError.js";
 import { hashPassword, hashToken, newToken, verifyPassword } from "../lib/password.js";
@@ -146,6 +146,7 @@ router.post("/signup", async (req, res, next) => {
       await prisma.category.createMany({ data: (STARTER_CATEGORIES[input.industry] ?? STARTER_CATEGORIES.general).map((n) => ({ name: n })) });
       await prisma.customerCategory.createMany({ data: ["Regular", "Business", "Hospital / Clinic"].map((n) => ({ name: n })) });
       await prisma.expenseCategory.createMany({ data: ["Transport", "Repairs & maintenance", "Salaries", "Rent & utilities", "Other"].map((n) => ({ name: n })) });
+      await prisma.listItem.createMany({ data: Object.entries(LIST_DEFAULTS).flatMap(([kind, names]) => names.map((name) => ({ kind, name }))) });
       return owner;
     });
 

@@ -3,6 +3,7 @@ import { DURATION_UNITS } from "@aeoncare/shared";
 import { useBranches, useUsers } from "../../hooks/useAssets.js";
 import { FloatInput, FloatSelect, FloatTextarea } from "../../components/form/Float.js";
 import { CustomerPicker } from "./CustomerPicker.js";
+import { useListNames } from "../../hooks/useSettings.js";
 import type { DetailsDraft } from "../Rentouts/wizard/types.js";
 
 const DAYS_PER_UNIT = { hour: 0, day: 1, week: 7, month: 30 } as const;
@@ -24,6 +25,8 @@ export function RentoutDetailsForm({
 }) {
   const { data: branches = [] } = useBranches();
   const { data: users = [] } = useUsers();
+  const transportTypes = useListNames("transport-types");
+  const sources = useListNames("sources");
 
   const unit = draft.rentalDurationUnit || "day";
 
@@ -83,8 +86,11 @@ export function RentoutDetailsForm({
           <FloatInput label="Transport date" type="date" value={draft.transportDate} onChange={(e) => patch({ transportDate: e.target.value })} />
           <FloatSelect label="Transport type" value={draft.transportType} onChange={(e) => patch({ transportType: e.target.value })}>
             <option value="" />
-            <option value="Delivery">Delivery</option>
-            <option value="Customer Pickup">Customer pick up</option>
+            {(draft.transportType && !transportTypes.includes(draft.transportType) ? [draft.transportType, ...transportTypes] : transportTypes).map((t) => (
+              <option key={t} value={t}>
+                {t}
+              </option>
+            ))}
           </FloatSelect>
         </>
       ) : null}
@@ -126,7 +132,12 @@ export function RentoutDetailsForm({
       <FloatInput label="Rent from" required type="date" value={draft.rentFrom} onChange={(e) => onRentFromChange(e.target.value)} />
       <FloatInput label="Rent to" required type="date" value={draft.rentTo} min={draft.rentFrom || undefined} onChange={(e) => onRentToChange(e.target.value)} />
       <FloatInput label="Referral person" value={draft.referralPerson} onChange={(e) => patch({ referralPerson: e.target.value })} />
-      <FloatInput label="Source code" value={draft.sourceCode} onChange={(e) => patch({ sourceCode: e.target.value })} />
+      <FloatInput label="Source" list="rentout-sources" value={draft.sourceCode} onChange={(e) => patch({ sourceCode: e.target.value })} />
+      <datalist id="rentout-sources">
+        {sources.map((t) => (
+          <option key={t} value={t} />
+        ))}
+      </datalist>
 
       <FloatSelect label="Default branch" required value={draft.branchId} onChange={(e) => patch({ branchId: e.target.value ? Number(e.target.value) : "" })}>
         <option value="" />

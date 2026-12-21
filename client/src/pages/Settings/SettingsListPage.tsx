@@ -5,7 +5,19 @@ import { ConfirmDialog } from "../../components/ConfirmDialog.js";
 import { ActionButton, DeleteIcon, EditIcon } from "../../components/table/RowActions.js";
 import { useDeleteLookup, useLookup, useSaveLookup } from "../../hooks/useSettings.js";
 
-const META: Record<LookupKind, { title: string; singular: string; usedBy: string; section: string }> = {
+const META: Record<LookupKind, { title: string; singular: string; usedBy: string; section: string; about?: string }> = {
+  units: { title: "Units", singular: "unit", usedBy: "assets", section: "Asset settings", about: "How an asset is counted (piece, set, box…). Chosen on the asset form." },
+  models: { title: "Models", singular: "model", usedBy: "assets", section: "Asset settings", about: "Suggested on the asset form's Model box. Renaming a model renames it on its assets too." },
+  attributes: {
+    title: "Attributes",
+    singular: "attribute",
+    usedBy: "assets with a value for it",
+    section: "Asset settings",
+    about: "Extra details you track on assets, like Colour, Size or Capacity. Each one appears as a box on the asset form.",
+  },
+  "address-types": { title: "Address types", singular: "address type", usedBy: "customer addresses", section: "Customer settings", about: "Labels for customer addresses (Home, Office, Site…)." },
+  sources: { title: "Sources", singular: "source", usedBy: "rentouts and quotations", section: "Customer settings", about: "Where a booking came from (walk-in, website, referral…), chosen in the Source box of a rentout or quotation." },
+  "transport-types": { title: "Transport types", singular: "transport type", usedBy: "rentouts", section: "Rent settings", about: "How equipment reaches the customer, chosen on each rentout." },
   branches: { title: "Branches", singular: "branch", usedBy: "rentouts, stock and customers", section: "Business" },
   categories: { title: "Asset categories", singular: "category", usedBy: "assets", section: "Asset settings" },
   brands: { title: "Brands", singular: "brand", usedBy: "assets", section: "Asset settings" },
@@ -122,6 +134,7 @@ export function SettingsListPage() {
           › {meta.section}
         </p>
         <h1 className="mt-0.5 text-lg font-bold text-ink">{meta.title}</h1>
+        {meta.about ? <p className="mt-0.5 text-sm text-muted">{meta.about}</p> : null}
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface px-4 py-3">

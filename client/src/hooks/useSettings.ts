@@ -10,6 +10,12 @@ const RELATED: Record<LookupKind, string[]> = {
   "customer-categories": ["customer-categories", "customers"],
   "expense-categories": ["expense-categories", "expenses"],
   users: ["users"],
+  units: ["assets"],
+  models: ["assets"],
+  attributes: ["assets", "asset"],
+  "address-types": ["customers", "customer"],
+  sources: ["rentouts", "rentout"],
+  "transport-types": ["rentouts", "rentout"],
 };
 
 export function useLookup(kind: LookupKind) {
@@ -36,4 +42,9 @@ export function useSaveLookup(kind: LookupKind) {
 export function useDeleteLookup(kind: LookupKind) {
   const invalidate = useInvalidate(kind);
   return useMutation({ mutationFn: (id: number) => api.delete<void>(`/settings/${kind}/${id}`), onSuccess: invalidate });
+}
+
+/** Just the names of a pick-list, for form dropdowns and suggestions. */
+export function useListNames(kind: LookupKind): string[] {
+  return (useLookup(kind).data ?? []).map((i) => i.name);
 }

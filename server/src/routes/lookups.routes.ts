@@ -6,7 +6,7 @@ import { assertWithinLimit } from "../services/billing.service.js";
 import { currentTenant } from "../lib/tenant.js";
 import { Router } from "express";
 import { z } from "zod";
-import { LOOKUP_KINDS, type LookupItemDTO, type LookupKind } from "@aeoncare/shared";
+import { LOOKUP_KINDS, type LookupItemDTO, type LookupKind, type TextListKind } from "@aeoncare/shared";
 import { prisma } from "../lib/prisma.js";
 import { HttpError } from "../lib/httpError.js";
 
@@ -22,7 +22,84 @@ interface Kind {
   usage: (id: number) => Promise<number>;
 }
 
+// ---------------------------------------------------------------------------
+// Pick-lists kept as ListItem rows. Records store the chosen text, so usage is counted by name and a
+// rename also renames the text on those records.
+
+type TextUse = { count: (name: string) => Promise<number>; rename: (from: string, to: string) => Promise<unknown> };
+
+const TEXT_USE: Record<TextListKind, TextUse | "attributes"> = {
+  units: {
+    count: (name) => prisma.asset.count({ where: { unit: name } }),
+    rename: (from, to) => prisma.asset.updateMany({ where: { unit: from }, data: { unit: to } }),
+  },
+  models: {
+    count: (name) => prisma.asset.count({ where: { model: name } }),
+    rename: (from, to) => prisma.asset.updateMany({ where: { model: from }, data: { model: to } }),
+  },
+  "address-types": {
+    count: (name) => prisma.customerAddress.count({ where: { addressType: name } }),
+    rename: (from, to) => prisma.customerAddress.updateMany({ where: { addressType: from }, data: { addressType: to } }),
+  },
+  sources: {
+    count: (name) => prisma.rentout.count({ where: { sourceCode: name } }),
+    rename: (from, to) => prisma.rentout.updateMany({ where: { sourceCode: from }, data: { sourceCode: to } }),
+  },
+  "transport-types": {
+    count: (name) => prisma.rentout.count({ where: { transportType: name } }),
+    rename: (from, to) => prisma.rentout.updateMany({ where: { transportType: from }, data: { transportType: to } }),
+  },
+  // Attribute values point at the attribute by id, so a rename needs nothing else.
+  attributes: "attributes",
+};
+
+function textList(kind: TextListKind): Kind {
+  const use = TEXT_USE[kind];
+  const usage = async (id: number) => {
+    if (use === "attributes") return prisma.assetAttributeValue.count({ where: { attributeId: id } });
+    const item = await prisma.listItem.findFirst({ where: { id, kind } });
+    return item ? use.count(item.name) : 0;
+  };
+  const assertFree = async (name: string, exceptId?: number) => {
+    const clash = await prisma.listItem.findFirst({ where: { kind, name: { equals: name, mode: "insensitive" }, ...(exceptId ? { id: { not: exceptId } } : {}) } });
+    if (clash) throw new HttpError(409, `"${clash.name}" is already in the list`);
+  };
+  return {
+    list: async () => {
+      const items = await prisma.listItem.findMany({ where: { kind }, orderBy: { name: "asc" } });
+      if (use === "attributes") {
+        const counts = await prisma.assetAttributeValue.groupBy({ by: ["attributeId"], where: { attributeId: { in: items.map((i) => i.id) } }, _count: { _all: true } });
+        return items.map((i) => ({ id: i.id, name: i.name, usage: counts.find((c) => c.attributeId === i.id)?._count._all ?? 0 }));
+      }
+      return Promise.all(items.map(async (i) => ({ id: i.id, name: i.name, usage: await use.count(i.name) })));
+    },
+    create: async (name) => {
+      await assertFree(name);
+      return prisma.listItem.create({ data: { kind, name } });
+    },
+    update: async (id, name) => {
+      const item = await prisma.listItem.findFirst({ where: { id, kind } });
+      if (!item) throw new HttpError(404, "Not found");
+      if (item.name === name) return item;
+      await assertFree(name, id);
+      if (use !== "attributes") await use.rename(item.name, name);
+      return prisma.listItem.update({ where: { id }, data: { name } });
+    },
+    remove: async (id) => {
+      const n = await prisma.listItem.deleteMany({ where: { id, kind } });
+      if (!n.count) throw new HttpError(404, "Not found");
+    },
+    usage,
+  };
+}
+
 const KINDS: Record<LookupKind, Kind> = {
+  units: textList("units"),
+  models: textList("models"),
+  attributes: textList("attributes"),
+  "address-types": textList("address-types"),
+  sources: textList("sources"),
+  "transport-types": textList("transport-types"),
   branches: {
     list: async () =>
       (await prisma.branch.findMany({ orderBy: { name: "asc" }, include: { _count: { select: { rentouts: true, stocks: { where: { quantity: { gt: 0 } } }, customers: true } } } })).map(
