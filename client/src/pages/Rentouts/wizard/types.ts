@@ -6,10 +6,14 @@ export interface DetailsDraft {
   assignedToId: number | "";
   rentoutMethod: RentoutMethod;
   transportDate: string;
+  /** "HH:MM" or "" (no time). */
+  transportTime: string;
   transportType: string;
   bookingDate: string;
   rentFrom: string;
   rentTo: string;
+  rentFromTime: string;
+  rentToTime: string;
   rentalDurationValue: string;
   rentalDurationUnit: DurationUnit | "";
   referralPerson: string;
@@ -31,10 +35,13 @@ export function emptyDetailsDraft(defaultBranchId?: number): DetailsDraft {
     assignedToId: "",
     rentoutMethod: "day_hour",
     transportDate: "",
+    transportTime: "",
     transportType: "",
     bookingDate: today,
     rentFrom: today,
     rentTo: today,
+    rentFromTime: "",
+    rentToTime: "",
     rentalDurationValue: "",
     rentalDurationUnit: "",
     referralPerson: "",

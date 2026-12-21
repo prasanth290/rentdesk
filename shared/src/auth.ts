@@ -189,6 +189,8 @@ export interface DriverJobDTO {
   kind: JobKind;
   /** Day the job is due (UTC-midnight Kolkata day, ISO). */
   dueDate: string;
+  /** Time of day it's due, "HH:MM", when the order has one. */
+  dueTime?: string | null;
   /** Due before the day being viewed and still not done. */
   late: boolean;
   status: string;
@@ -221,6 +223,8 @@ export interface DriverJobDetailDTO extends DriverJobDTO {
   notes: string | null;
   rentFrom: string;
   rentTo: string;
+  rentFromTime?: string | null;
+  rentToTime?: string | null;
   grandTotalCents: number;
   paidCents: number;
   depositDueCents: number;

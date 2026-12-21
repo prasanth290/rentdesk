@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import clsx from "clsx";
-import { formatDDMMYYYY, splitSerials, todayISO, type RentoutDTO, type RentoutLineItemDTO } from "@aeoncare/shared";
+import { formatDDMMYYYY, splitSerials, todayISO, type RentoutDTO, type RentoutLineItemDTO, formatDateTime } from "@aeoncare/shared";
 import { Modal } from "../../../components/Modal.js";
 import { FloatInput, FloatTextarea, btn } from "../../../components/form/Float.js";
 import { useAuth } from "../../../state/authStore.js";
@@ -245,8 +245,8 @@ export function DeliverAssetsTab({ rentout }: { rentout: RentoutDTO }) {
       ) : null}
 
       <p className="text-xs text-muted">
-        Delivering updates the status by itself: some units out → Partially delivered, all out → Delivered. Rent period {formatDDMMYYYY(rentout.rentFrom)} –{" "}
-        {formatDDMMYYYY(rentout.rentTo)}.
+        Delivering updates the status by itself: some units out → Partially delivered, all out → Delivered. Rent period {formatDateTime(rentout.rentFrom, rentout.rentFromTime)} –{" "}
+        {formatDateTime(rentout.rentTo, rentout.rentToTime)}.
       </p>
     </div>
   );

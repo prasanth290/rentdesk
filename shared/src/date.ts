@@ -58,3 +58,36 @@ export function rangesOverlap(aFrom: Date, aTo: Date, bFrom: Date, bTo: Date): b
 export function todayISO(): string {
   return todayInKolkata().toISOString().slice(0, 10);
 }
+
+
+// ---------------------------------------------------------------------------
+// Time of day on orders: "HH:MM" (24-hour, India time), optional. Rent is counted in calendar days.
+
+export const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** "14:30" → "2:30 pm". */
+export function formatTime12(time: string | null | undefined): string {
+  if (!time || !TIME_RE.test(time)) return "";
+  const [h, m] = time.split(":").map(Number);
+  return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`;
+}
+
+/** "21.12.2026" or "21.12.2026, 10:00 am" when a time is set. */
+export function formatDateTime(date: Date | string, time?: string | null): string {
+  const t = formatTime12(time);
+  return t ? `${formatDDMMYYYY(date)}, ${t}` : formatDDMMYYYY(date);
+}
+
+/**
+ * The moment an order is due back: the return time on the return day (India time), or the end of that day
+ * when no time is set. `day` is the stored date (UTC midnight of the India day).
+ */
+export function dueBackAt(day: Date | string, time?: string | null): Date {
+  const d = typeof day === "string" ? new Date(day) : day;
+  const IST_MIN = 330;
+  if (time && TIME_RE.test(time)) {
+    const [h, m] = time.split(":").map(Number);
+    return new Date(d.getTime() + (h * 60 + m - IST_MIN) * 60000);
+  }
+  return new Date(d.getTime() + (24 * 60 - IST_MIN) * 60000);
+}

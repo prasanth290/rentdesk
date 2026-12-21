@@ -605,6 +605,11 @@ model Rentout {
   rentoutMethod String // 'day_hour' | 'month'
 
   transportDate DateTime? // rentout-only
+  /// Optional times of day ("HH:MM", India time). Rent is still counted in calendar days; times are shown,
+  /// printed, and decide when an order becomes Overdue.
+  transportTime String?
+  rentFromTime  String?
+  rentToTime    String?
   transportType String? // rentout-only
 
   bookingDate DateTime

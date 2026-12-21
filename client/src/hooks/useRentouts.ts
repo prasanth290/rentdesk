@@ -56,6 +56,9 @@ export interface RentoutDetailsInput {
   driverId?: number | null;
   rentoutMethod: RentoutMethod;
   transportDate?: string | null;
+  transportTime?: string | null;
+  rentFromTime?: string | null;
+  rentToTime?: string | null;
   transportType?: string | null;
   bookingDate: string;
   rentFrom: string;

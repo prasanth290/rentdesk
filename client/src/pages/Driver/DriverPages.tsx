@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { addDays, formatCentsINR, PRODUCT, todayInKolkata, toCents, type DriverJobDTO, type HandoverDTO, type JobKind, type PaymentMode } from "@aeoncare/shared";
+import { addDays, formatCentsINR, PRODUCT, todayInKolkata, toCents, type DriverJobDTO, type HandoverDTO, type JobKind, type PaymentMode, formatTime12 } from "@aeoncare/shared";
 import { initials, useAuth } from "../../state/authStore.js";
 import { useAssignDriver, useAssignees, useCompleteHandover, useDriverJob, useDriverJobs, type JobScope } from "../../hooks/useDriver.js";
 import { SignaturePad, type SignaturePadHandle } from "../../components/form/SignaturePad.js";
@@ -238,6 +238,7 @@ function JobCard({ job, showDriver }: { job: DriverJobDTO; showDriver: boolean }
         <div className="flex items-center gap-2">
           <span className={`rounded-md px-2 py-0.5 text-xs font-semibold ${KIND[job.kind].cls}`}>{KIND[job.kind].label}</span>
           {job.late ? <span className="rounded-md bg-[#FBE9E7] px-2 py-0.5 text-xs font-semibold text-coral">Late · {shortDate(job.dueDate)}</span> : null}
+          {job.dueTime ? <span className="rounded-md bg-primary-soft px-2 py-0.5 text-xs font-semibold text-primary">{formatTime12(job.dueTime)}</span> : null}
           <span className="ml-auto text-xs font-medium text-muted">{job.rentoutId}</span>
         </div>
         <h2 className="mt-2 text-base font-semibold text-ink">{job.customerName}</h2>
@@ -327,7 +328,7 @@ export function DriverJobPage() {
         <h2 className="mt-2 text-lg font-semibold text-ink">{j.customerName}</h2>
         <p className="mt-0.5 text-sm text-muted">{j.address ?? "No address on this order"}</p>
         <p className="mt-1 text-xs text-muted">
-          Rent {shortDate(j.rentFrom)} – {shortDate(j.rentTo)} · {j.branchName}
+          Rent {shortDate(j.rentFrom)}{j.rentFromTime ? ` ${formatTime12(j.rentFromTime)}` : ""} – {shortDate(j.rentTo)}{j.rentToTime ? ` ${formatTime12(j.rentToTime)}` : ""} · {j.branchName}
           {j.transportType ? ` · ${j.transportType}` : ""}
         </p>
         <div className="mt-3 grid grid-cols-2 gap-2 text-sm font-medium">

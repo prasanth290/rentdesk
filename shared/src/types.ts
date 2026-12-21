@@ -267,6 +267,10 @@ export interface RentoutDTO {
   status: BookingStatus;
   rentoutMethod: RentoutMethod;
   transportDate: string | null;
+  /** Optional times of day, "HH:MM" India time. */
+  transportTime?: string | null;
+  rentFromTime?: string | null;
+  rentToTime?: string | null;
   transportType: string | null;
   bookingDate: string;
   rentFrom: string;
@@ -299,6 +303,8 @@ export interface RentoutListRowDTO {
   rentalPurpose: string | null;
   rentFrom: string;
   rentTo: string;
+  rentFromTime?: string | null;
+  rentToTime?: string | null;
   transportType: string | null;
   customerName: string;
   customerMobile: string | null;
@@ -325,6 +331,8 @@ export interface CalendarBookingDTO {
   customerName: string;
   rentFrom: string;
   rentTo: string;
+  rentFromTime?: string | null;
+  rentToTime?: string | null;
   status: BookingStatus;
   branchId: number;
 }

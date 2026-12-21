@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import type { RentoutListRowDTO } from "@aeoncare/shared";
-import { formatCentsINR, formatDDMMYYYY } from "@aeoncare/shared";
+import { formatCentsINR, formatDDMMYYYY, formatDateTime } from "@aeoncare/shared";
 import { StatusPill } from "../../components/StatusPill.js";
 import { Dropdown, MenuItem } from "../../components/Dropdown.js";
 import { TableCard, usePagination } from "../../components/table/TableCard.js";
@@ -43,14 +43,14 @@ export const ORDER_COLUMNS: Column[] = [
       </span>
     ),
   },
-  { key: "rentFrom", label: "Rent from", defaultOn: true, cell: (r) => <span className="num">{formatDDMMYYYY(r.rentFrom)}</span> },
+  { key: "rentFrom", label: "Rent from", defaultOn: true, cell: (r) => <span className="num">{formatDateTime(r.rentFrom, r.rentFromTime)}</span> },
   {
     key: "rentTo",
     label: "Rent to",
     defaultOn: true,
     cell: (r) => (
       <span className="flex items-center gap-2">
-        <span className="num">{formatDDMMYYYY(r.rentTo)}</span>
+        <span className="num">{formatDateTime(r.rentTo, r.rentToTime)}</span>
         <Link to={`/calendar?view=month&date=${r.rentTo.slice(0, 10)}${r.type === "quotation" ? "&show=quotation" : ""}`} onClick={(e) => e.stopPropagation()} title="Show on calendar" className="text-primary">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
             <rect x="3" y="5" width="18" height="16" rx="2" />

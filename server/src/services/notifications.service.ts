@@ -1,7 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
 import { HttpError } from "../lib/httpError.js";
-import { formatCentsINR, formatDDMMYYYY, todayInKolkata, TERMINAL_STATUSES } from "@aeoncare/shared";
+import { dueBackAt, formatCentsINR, formatDateTime, formatDDMMYYYY, todayInKolkata, TERMINAL_STATUSES } from "@aeoncare/shared";
 import type { NotificationCategory, NotificationDTO, NotificationType } from "@aeoncare/shared";
 import { OUT_STATUSES, autoEmail, getAlertSettings, runEmailReminders } from "./alerts.service.js";
 
@@ -175,7 +175,7 @@ export async function generateReturnDueNotifications(): Promise<number> {
       type: "return_due",
       category: "rent",
       title: "Return due today",
-      description: `${r.customer.name} should return the items for ${r.id} today (${formatDDMMYYYY(r.rentTo)}).`,
+      description: `${r.customer.name} should return the items for ${r.id} today (${formatDateTime(r.rentTo, r.rentToTime)}).`,
       relatedRentoutId: r.id,
       relatedCustomerId: r.customerId,
     });
@@ -187,7 +187,13 @@ export async function generateReturnDueNotifications(): Promise<number> {
 /** Orders past their return date with items still out become Overdue; one in-app alert each. */
 export async function markOverdue(alert: boolean): Promise<number> {
   const today = todayInKolkata();
-  const late = await prisma.rentout.findMany({ where: { type: "rentout", status: { in: OUT_STATUSES }, rentTo: { lt: today } }, include: { customer: true } });
+  // Due back today or earlier; with a return time, it's overdue once that time has passed.
+  const candidates = await prisma.rentout.findMany({
+    where: { type: "rentout", status: { in: OUT_STATUSES }, rentTo: { lt: new Date(today.getTime() + 864e5) } },
+    include: { customer: true },
+  });
+  const now = new Date();
+  const late = candidates.filter((r) => dueBackAt(r.rentTo, r.rentToTime) <= now);
   let created = 0;
   for (const r of late) {
     if (r.status === "Delivered" || r.status === "Ongoing") await prisma.rentout.update({ where: { id: r.id }, data: { status: "Overdue" } });
@@ -196,7 +202,7 @@ export async function markOverdue(alert: boolean): Promise<number> {
       type: "overdue",
       category: "rent",
       title: "Overdue",
-      description: `${r.id} for ${r.customer.name} was due back on ${formatDDMMYYYY(r.rentTo)} and items are still out.`,
+      description: `${r.id} for ${r.customer.name} was due back on ${formatDateTime(r.rentTo, r.rentToTime)} and items are still out.`,
       relatedRentoutId: r.id,
       relatedCustomerId: r.customerId,
     });

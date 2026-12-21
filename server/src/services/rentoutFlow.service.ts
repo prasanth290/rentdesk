@@ -9,6 +9,7 @@ import {
   splitSerials,
   todayISO,
   todayInKolkata,
+  dueBackAt,
   type BookingStatus,
   type MovementKind,
   type RentoutMovementDTO,
@@ -100,7 +101,7 @@ export async function syncStatus(rentoutId: string): Promise<void> {
   else if (delivered === 0) next = r.status === "Postponed" ? "Postponed" : "Upcoming";
   else if (delivered < total) next = "Partially delivered";
   else if (["Delivered", "Ongoing", "Overdue"].includes(r.status)) next = r.status as BookingStatus;
-  else next = r.rentTo < todayInKolkata() ? "Overdue" : "Delivered";
+  else next = dueBackAt(r.rentTo, r.rentToTime) <= new Date() ? "Overdue" : "Delivered";
   if (next === r.status) return;
 
   await prisma.rentout.update({ where: { id: rentoutId }, data: { status: next } });

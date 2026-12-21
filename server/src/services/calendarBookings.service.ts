@@ -33,6 +33,8 @@ export async function getBookings(filters: BookingFilters): Promise<CalendarBook
         customerName: r.customer.name,
         rentFrom: r.rentFrom.toISOString(),
         rentTo: r.rentTo.toISOString(),
+        rentFromTime: r.rentFromTime,
+        rentToTime: r.rentToTime,
         status: r.status as BookingStatus,
         branchId: r.branchId,
       });

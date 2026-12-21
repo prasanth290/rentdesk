@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { diffInDays, formatDDMMYYYY } from "@aeoncare/shared";
+import { diffInDays, formatDDMMYYYY, formatDateTime } from "@aeoncare/shared";
 import { Header } from "../../../components/layout/Header.js";
 import { StatusPill } from "../../../components/StatusPill.js";
 import { useConvertToRentout, useRentout } from "../../../hooks/useRentouts.js";
@@ -78,12 +78,12 @@ export function RentoutDetailPage({ basePath }: { basePath: "/rentouts" | "/quot
               </Link>
             </Chip>
             <Chip title="Rent period">
-              {formatDDMMYYYY(rentout.rentFrom)} → {formatDDMMYYYY(rentout.rentTo)} · {duration} day{duration === 1 ? "" : "s"}
+              {formatDateTime(rentout.rentFrom, rentout.rentFromTime)} → {formatDateTime(rentout.rentTo, rentout.rentToTime)} · {duration} day{duration === 1 ? "" : "s"}
             </Chip>
             <Chip title="Booking date">Booked {formatDDMMYYYY(rentout.bookingDate)}</Chip>
             {rentout.transportDate ? (
               <Chip title="Transport date">
-                {rentout.transportType ?? "Transport"} {formatDDMMYYYY(rentout.transportDate)}
+                {rentout.transportType ?? "Transport"} {formatDateTime(rentout.transportDate, rentout.transportTime)}
               </Chip>
             ) : null}
             {units ? (

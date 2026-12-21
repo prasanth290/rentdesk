@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   BOOKING_STATUSES,
+  TIME_RE,
   DURATION_UNITS,
   PRICING_DISCOUNT_TYPES,
   RECORD_TYPES,
@@ -13,6 +14,15 @@ function toArray(value: unknown): unknown[] {
   return Array.isArray(value) ? value : [value];
 }
 
+/** Optional "HH:MM"; an empty value clears it. */
+const timeField = z
+  .string()
+  .trim()
+  .nullable()
+  .optional()
+  .transform((v) => (v === undefined ? undefined : v || null))
+  .refine((v) => v == null || TIME_RE.test(v), "Use a time like 10:30");
+
 export const rentoutDetailsInputSchema = z.object({
   customerId: z.number().int(),
   assignedToId: z.number().int().nullable().optional(),
@@ -23,6 +33,9 @@ export const rentoutDetailsInputSchema = z.object({
   bookingDate: z.string(),
   rentFrom: z.string(),
   rentTo: z.string(),
+  transportTime: timeField,
+  rentFromTime: timeField,
+  rentToTime: timeField,
   rentalDurationValue: z.number().int().positive().nullable().optional(),
   rentalDurationUnit: z.enum(DURATION_UNITS).nullable().optional(),
   referralPerson: z.string().nullable().optional(),

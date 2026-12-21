@@ -12,7 +12,7 @@ import {
   FloatingPortal,
 } from "@floating-ui/react";
 import type { CalendarBookingDTO } from "@aeoncare/shared";
-import { formatDDMMYYYY, STATUS_COLORS } from "@aeoncare/shared";
+import { formatDDMMYYYY, STATUS_COLORS, formatDateTime } from "@aeoncare/shared";
 
 export function BookingTooltip({ booking, children }: { booking: CalendarBookingDTO; children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
@@ -51,7 +51,7 @@ export function BookingTooltip({ booking, children }: { booking: CalendarBooking
               <span className="font-medium text-ink">{booking.status}</span>
             </div>
             <p className="num mt-1 text-muted">
-              {formatDDMMYYYY(booking.rentFrom)} – {formatDDMMYYYY(booking.rentTo)}
+              {formatDateTime(booking.rentFrom, booking.rentFromTime)} – {formatDateTime(booking.rentTo, booking.rentToTime)}
             </p>
           </div>
         </FloatingPortal>

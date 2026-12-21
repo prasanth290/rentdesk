@@ -91,6 +91,9 @@ function toRentoutDTO(r: RentoutWithRelations): RentoutDTO {
     status: r.status as BookingStatus,
     rentoutMethod: r.rentoutMethod as RentoutMethod,
     transportDate: r.transportDate ? r.transportDate.toISOString() : null,
+    transportTime: r.transportTime,
+    rentFromTime: r.rentFromTime,
+    rentToTime: r.rentToTime,
     transportType: r.transportType,
     bookingDate: r.bookingDate.toISOString(),
     rentFrom: r.rentFrom.toISOString(),
@@ -178,6 +181,8 @@ export async function listRentouts(filters: RentoutListFilters): Promise<Rentout
       rentalPurpose: r.rentalPurpose,
       rentFrom: r.rentFrom.toISOString(),
       rentTo: r.rentTo.toISOString(),
+      rentFromTime: r.rentFromTime,
+      rentToTime: r.rentToTime,
       transportType: r.transportType,
       customerName: r.customer.name,
       customerMobile: r.customer.mobile,
@@ -214,6 +219,9 @@ export interface RentoutDetailsInput {
   bookingDate: string;
   rentFrom: string;
   rentTo: string;
+  transportTime?: string | null;
+  rentFromTime?: string | null;
+  rentToTime?: string | null;
   rentalDurationValue?: number | null;
   rentalDurationUnit?: DurationUnit | null;
   referralPerson?: string | null;
@@ -244,6 +252,9 @@ export async function createRentoutDetails(type: RecordType, input: RentoutDetai
       bookingDate: new Date(input.bookingDate),
       rentFrom: new Date(input.rentFrom),
       rentTo: new Date(input.rentTo),
+      transportTime: input.transportTime ?? null,
+      rentFromTime: input.rentFromTime ?? null,
+      rentToTime: input.rentToTime ?? null,
       rentalDurationValue: input.rentalDurationValue ?? null,
       rentalDurationUnit: input.rentalDurationUnit ?? null,
       referralPerson: input.referralPerson ?? null,
@@ -281,6 +292,9 @@ export async function updateRentoutDetails(
       ...(input.bookingDate !== undefined ? { bookingDate: new Date(input.bookingDate) } : {}),
       ...(input.rentFrom !== undefined ? { rentFrom: new Date(input.rentFrom) } : {}),
       ...(input.rentTo !== undefined ? { rentTo: new Date(input.rentTo) } : {}),
+      ...(input.transportTime !== undefined ? { transportTime: input.transportTime } : {}),
+      ...(input.rentFromTime !== undefined ? { rentFromTime: input.rentFromTime } : {}),
+      ...(input.rentToTime !== undefined ? { rentToTime: input.rentToTime } : {}),
       ...(input.rentalDurationValue !== undefined ? { rentalDurationValue: input.rentalDurationValue } : {}),
       ...(input.rentalDurationUnit !== undefined ? { rentalDurationUnit: input.rentalDurationUnit } : {}),
       ...(input.referralPerson !== undefined ? { referralPerson: input.referralPerson } : {}),
@@ -436,6 +450,9 @@ export async function convertToRentout(quotationId: string): Promise<RentoutDTO>
       createdById: source.createdById,
       rentoutMethod: source.rentoutMethod,
       transportDate: source.transportDate,
+      transportTime: source.transportTime,
+      rentFromTime: source.rentFromTime,
+      rentToTime: source.rentToTime,
       transportType: source.transportType,
       bookingDate: source.bookingDate,
       rentFrom: source.rentFrom,

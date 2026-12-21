@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { formatCentsINR, formatDDMMYYYY, type DocumentSettingsDTO, type PaymentDTO } from "@aeoncare/shared";
+import { formatCentsINR, formatDDMMYYYY, type DocumentSettingsDTO, type PaymentDTO, formatDateTime } from "@aeoncare/shared";
 import { DOCUMENT_SETTINGS_KEY } from "../Settings/DocumentSettingsPage.js";
 import { api } from "../../lib/api.js";
 import { useRentout } from "../../hooks/useRentouts.js";
@@ -32,7 +32,7 @@ export function PaymentReceiptPage() {
   const rows: [string, string][] = [
     ["Order number", payment.rentoutId],
     ["Customer", rentout.customerName + (rentout.customerMobile ? ` · ${rentout.customerMobile}` : "")],
-    ["Rental period", `${formatDDMMYYYY(rentout.rentFrom)} – ${formatDDMMYYYY(rentout.rentTo)}`],
+    ["Rental period", `${formatDateTime(rentout.rentFrom, rentout.rentFromTime)} – ${formatDateTime(rentout.rentTo, rentout.rentToTime)}`],
     ["Payment purpose", PURPOSE_LABEL[payment.paymentPurpose]],
     ["Payment date", formatDDMMYYYY(payment.paymentDate)],
     ["Payment mode", MODE_LABEL[payment.paymentMode] ?? payment.paymentMode],

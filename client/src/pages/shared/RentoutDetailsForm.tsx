@@ -100,7 +100,10 @@ export function RentoutDetailsForm({
 
       {showTransportFields ? (
         <>
-          <FloatInput label="Transport date" type="date" value={draft.transportDate} onChange={(e) => patch({ transportDate: e.target.value })} />
+          <div className="flex gap-2 xl:col-span-2">
+            <FloatInput label="Transport date" type="date" className="min-w-0 flex-1" value={draft.transportDate} onChange={(e) => patch({ transportDate: e.target.value })} />
+            <FloatInput label="Time" type="time" className="w-[134px] shrink-0" disabled={!draft.transportDate} value={draft.transportTime} onChange={(e) => patch({ transportTime: e.target.value })} />
+          </div>
           <FloatSelect label="Transport type" value={draft.transportType} onChange={(e) => patch({ transportType: e.target.value })}>
             <option value="" />
             {(draft.transportType && !transportTypes.includes(draft.transportType) ? [draft.transportType, ...transportTypes] : transportTypes).map((t) => (
@@ -146,8 +149,15 @@ export function RentoutDetailsForm({
         </div>
       </fieldset>
 
-      <FloatInput label="Rent from" required type="date" value={draft.rentFrom} onChange={(e) => onRentFromChange(e.target.value)} />
-      <FloatInput label="Rent to" required type="date" value={draft.rentTo} min={draft.rentFrom || undefined} onChange={(e) => onRentToChange(e.target.value)} />
+      {/* Times are optional: rent is counted in calendar days; the return time decides when it's Overdue. */}
+      <div className="flex gap-2 xl:col-span-2">
+        <FloatInput label="Rent from" required type="date" className="min-w-0 flex-1" value={draft.rentFrom} onChange={(e) => onRentFromChange(e.target.value)} />
+        <FloatInput label="Time" type="time" className="w-[134px] shrink-0" value={draft.rentFromTime} onChange={(e) => patch({ rentFromTime: e.target.value })} />
+      </div>
+      <div className="flex gap-2 xl:col-span-2">
+        <FloatInput label="Rent to" required type="date" className="min-w-0 flex-1" value={draft.rentTo} min={draft.rentFrom || undefined} onChange={(e) => onRentToChange(e.target.value)} />
+        <FloatInput label="Time" type="time" className="w-[134px] shrink-0" value={draft.rentToTime} onChange={(e) => patch({ rentToTime: e.target.value })} />
+      </div>
       <FloatInput label="Referral person" value={draft.referralPerson} onChange={(e) => patch({ referralPerson: e.target.value })} />
       <FloatInput label="Source" list="rentout-sources" value={draft.sourceCode} onChange={(e) => patch({ sourceCode: e.target.value })} />
       <datalist id="rentout-sources">

@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { formatCentsINR, formatDDMMYYYY, RETURN_CONDITION_LABELS, whatsappLink, whatsappNumber, type DocumentSettingsDTO, type RentoutMovementDTO } from "@aeoncare/shared";
+import { formatCentsINR, formatDDMMYYYY, RETURN_CONDITION_LABELS, whatsappLink, whatsappNumber, type DocumentSettingsDTO, type RentoutMovementDTO, formatDateTime } from "@aeoncare/shared";
 import { DOCUMENT_SETTINGS_KEY } from "../Settings/DocumentSettingsPage.js";
 import { api } from "../../lib/api.js";
 import { useRentout } from "../../hooks/useRentouts.js";
@@ -103,7 +103,7 @@ export function ReturnReceiptPage() {
             [
               ["Customer", rentout.customerName + (rentout.customerMobile ? ` · ${rentout.customerMobile}` : "")],
               ["Order", rentout.id],
-              ["Rental period", `${formatDDMMYYYY(rentout.rentFrom)} – ${formatDDMMYYYY(rentout.rentTo)}`],
+              ["Rental period", `${formatDateTime(rentout.rentFrom, rentout.rentFromTime)} – ${formatDateTime(rentout.rentTo, rentout.rentToTime)}`],
               ["Received by", receivedBy || "—"],
             ] as [string, string][]
           ).map(([k, v]) => (

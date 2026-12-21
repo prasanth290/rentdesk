@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import clsx from "clsx";
-import { BOOKING_STATUSES, STATUS_COLORS, formatDDMMYYYY, type BookingStatus, type RentoutListRowDTO } from "@aeoncare/shared";
+import { BOOKING_STATUSES, STATUS_COLORS, formatDDMMYYYY, type BookingStatus, type RentoutListRowDTO, formatDateTime } from "@aeoncare/shared";
 import { Header } from "../../components/layout/Header.js";
 import { Dropdown, IconButton, MenuItem } from "../../components/Dropdown.js";
 import { useBranch } from "../../state/branchStore.js";
@@ -68,8 +68,8 @@ function exportCsv(rows: RentoutListRowDTO[], type: OrderType) {
     r.id,
     r.customerName,
     r.customerMobile ?? "",
-    formatDDMMYYYY(r.rentFrom),
-    formatDDMMYYYY(r.rentTo),
+    formatDateTime(r.rentFrom, r.rentFromTime),
+    formatDateTime(r.rentTo, r.rentToTime),
     r.transportType ?? "",
     r.assignedToName ?? "",
     (r.grandTotalCents / 100).toFixed(2),

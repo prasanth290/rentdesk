@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { computePricing, formatDDMMYYYY, rupeesInWords, type DocumentSettingsDTO } from "@aeoncare/shared";
+import { computePricing, formatDDMMYYYY, rupeesInWords, type DocumentSettingsDTO, formatDateTime } from "@aeoncare/shared";
 import { api } from "../../lib/api.js";
 import { useRentout } from "../../hooks/useRentouts.js";
 import { useCustomer } from "../../hooks/useCustomers.js";
@@ -105,7 +105,7 @@ export function OrderPrintPage() {
               <dd className="num">{formatDDMMYYYY(r.bookingDate)}</dd>
               <dt className="text-muted">Rental period</dt>
               <dd className="num">
-                {formatDDMMYYYY(r.rentFrom)} – {formatDDMMYYYY(r.rentTo)}
+                {formatDateTime(r.rentFrom, r.rentFromTime)} – {formatDateTime(r.rentTo, r.rentToTime)}
               </dd>
             </dl>
           </div>

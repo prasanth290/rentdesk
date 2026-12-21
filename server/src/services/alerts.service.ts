@@ -9,6 +9,7 @@ import {
   fillTemplate,
   formatCentsINR,
   formatDDMMYYYY,
+  formatDateTime,
   readAlertSettings,
   todayISO,
   todayInKolkata,
@@ -111,8 +112,8 @@ export async function orderValues(rentoutId: string, extra: Partial<Record<Email
   const values: Record<EmailPlaceholder, string> = {
     customer_name: r.customer.name,
     order_id: r.id,
-    rent_from: formatDDMMYYYY(r.rentFrom),
-    rent_to: formatDDMMYYYY(r.rentTo),
+    rent_from: formatDateTime(r.rentFrom, r.rentFromTime),
+    rent_to: formatDateTime(r.rentTo, r.rentToTime),
     items: r.lineItems.map((li) => `${li.asset.name} × ${li.qty}`).join("\n") || "—",
     grand_total: formatCentsINR(total),
     paid: formatCentsINR(paid),
