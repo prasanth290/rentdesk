@@ -16,7 +16,7 @@ import { HttpError } from "./httpError.js";
 const ROOT = new Set<string>([
   "Branch", "Category", "Brand", "User", "CustomerCategory", "Customer", "Asset", "Supplier",
   "AdjustmentOrder", "TransferOrder", "PurchaseOrder", "ReturnOrder", "Rentout", "Payment",
-  "ExpenseCategory", "Expense", "Notification", "AuditLog", "Task", "BillingEvent",
+  "ExpenseCategory", "Expense", "Notification", "AuditLog", "Task", "BillingEvent", "SubscriptionInvoice",
 ]);
 
 const CHILD: Record<string, (org: number) => object> = {

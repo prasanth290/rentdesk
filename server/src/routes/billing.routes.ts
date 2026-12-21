@@ -16,6 +16,7 @@ import {
 } from "../lib/razorpay.js";
 import { accessFor, billingSummary, forgetAccess } from "../services/billing.service.js";
 import { sendBillingEmail } from "../lib/mailer.js";
+import { findInvoice, issueInvoice, toInvoiceDTO } from "../services/invoice.service.js";
 
 const wrap =
   (fn: (req: Request, res: Response) => Promise<unknown>) =>
@@ -95,6 +96,16 @@ async function recordEvent(orgId: number, e: { externalId?: string; type: string
 export const billingRouter = Router();
 
 billingRouter.get("/", wrap(async (req, res) => res.json(await billingSummary(req.auth!.organizationId))));
+
+/** One GST invoice of this business, for the printable invoice page. */
+billingRouter.get(
+  "/invoices/:id",
+  wrap(async (req, res) => {
+    const inv = await findInvoice(Number(req.params.id) || 0, req.auth!.organizationId);
+    if (!inv) throw new HttpError(404, "Invoice not found");
+    res.json(toInvoiceDTO(inv));
+  }),
+);
 
 billingRouter.post(
   "/subscribe",
@@ -201,8 +212,22 @@ billingWebhook.post(
     const payment = body.payload.payment?.entity;
 
     if (body.event === "subscription.charged" && payment) {
-      const fresh = await recordEvent(orgId, { externalId: eventId, type: "charged", amountPaise: payment.amount, description: name, invoiceUrl: null });
-      if (fresh) for (const o of await owners(orgId)) void sendBillingEmail(o.email!, { kind: "receipt", name: o.name, plan: name, amountPaise: payment.amount, until: toDate(sub.current_end) });
+      // Invoice first (idempotent per payment): if it fails, Razorpay retries the webhook.
+      const invoice = await issueInvoice({
+        organizationId: orgId,
+        paymentId: payment.id,
+        totalPaise: payment.amount,
+        plan: sub.notes.plan,
+        cycle: sub.notes.cycle,
+        periodStart: toDate(sub.current_start),
+        periodEnd: toDate(sub.current_end),
+      });
+      const fresh = await recordEvent(orgId, { externalId: eventId, type: "charged", amountPaise: payment.amount, description: name, invoiceUrl: `/settings/billing/invoices/${invoice.id}` });
+      if (fresh) {
+        for (const o of await owners(orgId)) {
+          void sendBillingEmail(o.email!, { kind: "receipt", name: o.name, plan: name, amountPaise: payment.amount, until: toDate(sub.current_end), invoiceNumber: invoice.number, invoiceId: invoice.id });
+        }
+      }
     } else if (body.event === "subscription.pending" || body.event === "subscription.halted") {
       const fresh = await recordEvent(orgId, {
         externalId: eventId,

@@ -4,6 +4,7 @@ import { runAsSystem } from "../lib/tenant.js";
 import { HttpError } from "../lib/httpError.js";
 import { razorpayEnabled } from "../lib/razorpay.js";
 import { sendBillingEmail } from "../lib/mailer.js";
+import { listInvoices, toInvoiceSummary } from "./invoice.service.js";
 
 // ---------------------------------------------------------------------------
 // Access (trial / paid / grace / read-only), cached briefly so every request
@@ -58,11 +59,12 @@ export async function assertWithinLimit(organizationId: number, kind: "branch" |
 // Billing summary for the Billing page
 
 export async function billingSummary(organizationId: number): Promise<BillingDTO> {
-  const [org, events, branches, users] = await Promise.all([
+  const [org, events, branches, users, taxInvoices] = await Promise.all([
     runAsSystem(() => prisma.organization.findUniqueOrThrow({ where: { id: organizationId } })),
     runAsSystem(() => prisma.billingEvent.findMany({ where: { organizationId }, orderBy: { createdAt: "desc" }, take: 24 })),
     branchCount(organizationId),
     seatCount(organizationId),
+    listInvoices({ organizationId, take: 36 }),
   ]);
   forgetAccess(organizationId);
   const access = await accessFor(organizationId);
@@ -85,6 +87,7 @@ export async function billingSummary(organizationId: number): Promise<BillingDTO
         status: e.type === "charged" ? "Paid" : e.type === "refunded" ? "Refunded" : "Failed",
         invoiceUrl: e.invoiceUrl,
       })),
+    taxInvoices: taxInvoices.map(toInvoiceSummary),
     paymentsEnabled: razorpayEnabled(),
   };
 }

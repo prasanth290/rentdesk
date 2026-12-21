@@ -1,11 +1,12 @@
 import { Router, type NextFunction, type Request, type Response } from "express";
 import { z } from "zod";
-import { computeAccess, type PlanId, type PlatformOrgDTO } from "@aeoncare/shared";
+import { computeAccess, stateName, type PlanId, type PlatformOrgDTO } from "@aeoncare/shared";
 import { prisma } from "../lib/prisma.js";
 import { runAsSystem } from "../lib/tenant.js";
 import { HttpError } from "../lib/httpError.js";
 import { isPlatformAdmin } from "../middleware/auth.js";
 import { forgetAccess } from "../services/billing.service.js";
+import { findInvoice, getSeller, invoicesCsv, listInvoices, saveSeller, toInvoiceDTO, toInvoiceSummary } from "../services/invoice.service.js";
 
 /**
  * /api/platform: the product owner's view across all businesses.
@@ -74,6 +75,84 @@ platformRouter.patch("/orgs/:id", async (req, res, next) => {
     });
     forgetAccess(id);
     res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// RentDesk's own GST invoices (to the businesses that subscribe)
+
+platformRouter.get("/invoice-settings", async (_req, res, next) => {
+  try {
+    res.json(await runAsSystem(getSeller));
+  } catch (err) {
+    next(err);
+  }
+});
+
+platformRouter.put("/invoice-settings", async (req, res, next) => {
+  try {
+    const input = z
+      .object({
+        legalName: z.string().trim().min(2, "Enter the legal business name").max(150),
+        address: z.string().trim().min(5, "Enter the registered address").max(400),
+        gstin: z
+          .string()
+          .trim()
+          .toUpperCase()
+          .max(15)
+          .refine((v) => !v || /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(v), "Enter a valid 15-character GSTIN, or leave it empty"),
+        stateCode: z.string().refine((v) => !!stateName(v), "Choose a state"),
+        email: z.string().trim().email("Enter a valid email address").max(200),
+        sac: z.string().trim().regex(/^[0-9]{4,8}$/, "SAC is 4 to 8 digits"),
+        prefix: z.string().trim().regex(/^[A-Za-z0-9-]{1,5}$/, "Use up to 5 letters or digits"),
+      })
+      .parse(req.body);
+    if (input.gstin && input.gstin.slice(0, 2) !== input.stateCode) throw new HttpError(400, "The GSTIN's first two digits must match the state");
+    res.json(await runAsSystem(() => saveSeller(input)));
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** ?from=YYYY-MM-DD&to=YYYY-MM-DD (India time, "to" inclusive). */
+function range(q: Record<string, unknown>) {
+  const day = (v: unknown, add = 0) => {
+    if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return undefined;
+    const d = new Date(`${v}T00:00:00+05:30`);
+    return Number.isNaN(d.getTime()) ? undefined : new Date(d.getTime() + add * 864e5);
+  };
+  return { from: day(q.from), to: day(q.to, 1) };
+}
+
+platformRouter.get("/invoices", async (req, res, next) => {
+  try {
+    const rows = await listInvoices({ ...range(req.query), take: 500 });
+    res.json(rows.map(toInvoiceSummary));
+  } catch (err) {
+    next(err);
+  }
+});
+
+platformRouter.get("/invoices.csv", async (req, res, next) => {
+  try {
+    const r = range(req.query);
+    const rows = await listInvoices(r);
+    const name = `rentdesk-invoices${req.query.from ? `-${req.query.from}` : ""}${req.query.to ? `-to-${req.query.to}` : ""}.csv`.replace(/[^\w.-]/g, "");
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="${name}"`);
+    res.send(invoicesCsv(rows));
+  } catch (err) {
+    next(err);
+  }
+});
+
+platformRouter.get("/invoices/:id", async (req, res, next) => {
+  try {
+    const inv = await findInvoice(Number(req.params.id) || 0);
+    if (!inv) throw new HttpError(404, "Invoice not found");
+    res.json(toInvoiceDTO(inv));
   } catch (err) {
     next(err);
   }

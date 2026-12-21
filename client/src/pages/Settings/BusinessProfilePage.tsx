@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { INDUSTRIES, PASSWORD_MIN, ROLE_LABEL } from "@aeoncare/shared";
+import { GST_STATES, gstinState, INDUSTRIES, PASSWORD_MIN, ROLE_LABEL } from "@aeoncare/shared";
 import { FloatInput, FloatSelect, btn } from "../../components/form/Float.js";
 import { api } from "../../lib/api.js";
 import { ME_KEY, useAuth } from "../../state/authStore.js";
@@ -24,7 +24,7 @@ export function BusinessProfilePage() {
   const org = me!.organization;
   const [name, setName] = useState(org.name);
   const [industry, setIndustry] = useState(org.industry);
-  const [details, setDetails] = useState({ address: org.address ?? "", phone: org.phone ?? "", email: org.email ?? "", gstNumber: org.gstNumber ?? "" });
+  const [details, setDetails] = useState({ address: org.address ?? "", phone: org.phone ?? "", email: org.email ?? "", gstNumber: org.gstNumber ?? "", state: org.state ?? "" });
   const [logoMsg, setLogoMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [logoBusy, setLogoBusy] = useState(false);
   const logoInput = useRef<HTMLInputElement>(null);
@@ -119,11 +119,28 @@ export function BusinessProfilePage() {
             value={details.gstNumber}
             disabled={!editable}
             maxLength={15}
-            onChange={(e) => setDetails({ ...details, gstNumber: e.target.value.toUpperCase() })}
+            onChange={(e) => {
+              const gstNumber = e.target.value.toUpperCase();
+              setDetails({ ...details, gstNumber, state: gstinState(gstNumber) ?? details.state });
+            }}
           />
+          <FloatSelect
+            label="State"
+            alwaysFloat
+            value={details.state}
+            disabled={!editable || !!gstinState(details.gstNumber)}
+            onChange={(e) => setDetails({ ...details, state: e.target.value })}
+          >
+            <option value="">Select state</option>
+            {GST_STATES.map((s) => (
+              <option key={s.code} value={s.code}>
+                {s.name}
+              </option>
+            ))}
+          </FloatSelect>
           <p className="text-xs text-muted sm:col-span-2">
             Plan: <strong className="capitalize text-ink">{org.plan}</strong>
-            {org.trialEndsAt ? ` · trial ends ${new Date(org.trialEndsAt).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })}` : ""}
+            {org.plan === "trial" && org.trialEndsAt ? ` · trial ends ${new Date(org.trialEndsAt).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })}` : ""}
           </p>
           {editable ? (
             <div className="flex items-center gap-3 sm:col-span-2">

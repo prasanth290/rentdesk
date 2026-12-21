@@ -31,6 +31,7 @@ import { NewOrderPage } from "./pages/Rentouts/wizard/NewOrderPage.js";
 import { DriverAccountPage, DriverJobPage, DriverJobsPage } from "./pages/Driver/DriverPages.js";
 import { BillingPage } from "./pages/Settings/BillingPage.js";
 import { PlatformPage } from "./pages/Platform/PlatformPage.js";
+import { InvoicePage } from "./pages/Settings/InvoicePage.js";
 import { HomePage } from "./pages/Public/HomePage.js";
 import { PricingPage } from "./pages/Public/PricingPage.js";
 import { ContactPage } from "./pages/Public/ContactPage.js";
@@ -85,6 +86,8 @@ export default function App() {
         <Route path="/setup/:token" element={<SetupPage />} />
         <Route element={<RequireAuth />}>
           <Route path="/payments/:paymentId/receipt" element={<PaymentReceiptPage />} />
+          <Route path="/settings/billing/invoices/:id" element={<Allow permission="org.manage"><InvoicePage /></Allow>} />
+          <Route path="/platform/invoices/:id" element={<InvoicePage admin />} />
           <Route path="/driver" element={<Allow permission="deliveries.handle"><DriverJobsPage /></Allow>} />
           <Route path="/driver/account" element={<DriverAccountPage />} />
           <Route path="/driver/:id" element={<Allow permission="deliveries.handle"><DriverJobPage /></Allow>} />

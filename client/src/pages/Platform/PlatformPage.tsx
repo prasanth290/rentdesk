@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PLAN_LABEL, type AccessStatus, type PlatformOrgDTO } from "@aeoncare/shared";
 import { api } from "../../lib/api.js";
 import { useAuth } from "../../state/authStore.js";
+import { InvoiceRegisterCard, InvoiceSettingsCard } from "./PlatformInvoices.js";
 
 const STATUS: Record<AccessStatus, { label: string; cls: string }> = {
   trialing: { label: "Trial", cls: "bg-primary-soft text-primary" },
@@ -105,6 +106,8 @@ export function PlatformPage() {
           </tbody>
         </table>
       </div>
+      <InvoiceRegisterCard />
+      <InvoiceSettingsCard />
     </div>
   );
 }

@@ -256,6 +256,53 @@ export function BillingPage() {
             </section>
           ) : null}
 
+          {b.access.status !== "free" || b.taxInvoices.length ? (
+            <section className="rounded-xl border border-line bg-surface p-5">
+              <div className="flex flex-wrap items-baseline gap-2">
+                <h2 className="mr-auto text-sm font-bold text-ink">Invoices</h2>
+                {b.taxInvoices.length ? <p className="text-xs text-muted">Open one to print or save it as PDF.</p> : null}
+              </div>
+              {b.taxInvoices.length ? (
+                <div className="mt-3 overflow-x-auto">
+                  <table className="w-full min-w-[520px] text-sm">
+                    <thead>
+                      <tr className="text-left text-xs text-muted">
+                        <th className="py-2 font-semibold">Invoice no.</th>
+                        <th className="py-2 font-semibold">Date</th>
+                        <th className="py-2 font-semibold">For</th>
+                        <th className="py-2 text-right font-semibold">Amount</th>
+                        <th className="py-2" />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {b.taxInvoices.map((i) => (
+                        <tr key={i.id} className="border-t border-line">
+                          <td className="num py-2 font-medium">{i.number}</td>
+                          <td className="py-2">{longDate(i.issuedAt)}</td>
+                          <td className="py-2 text-muted">{i.description.replace(/ \(.*\)$/, "")}</td>
+                          <td className="num py-2 text-right">{rupees(i.totalPaise)}</td>
+                          <td className="py-2 text-right">
+                            <Link to={`/settings/billing/invoices/${i.id}`} className="text-sm font-semibold text-primary hover:underline">
+                              View
+                            </Link>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <p className="mt-2 text-sm text-muted">
+                  A GST invoice is issued automatically for every subscription payment. Add your GSTIN and state in{" "}
+                  <Link to="/settings/business" className="font-medium text-primary hover:underline">
+                    Business profile
+                  </Link>{" "}
+                  so they appear on your invoices.
+                </p>
+              )}
+            </section>
+          ) : null}
+
           {b.invoices.length ? (
             <section className="rounded-xl border border-line bg-surface p-5">
               <h2 className="text-sm font-bold text-ink">Payment history</h2>
@@ -272,7 +319,17 @@ export function BillingPage() {
                   {b.invoices.map((i) => (
                     <tr key={i.id} className="border-t border-line">
                       <td className="py-2">{longDate(i.date)}</td>
-                      <td className="py-2">{i.invoiceUrl ? <a href={i.invoiceUrl} target="_blank" rel="noreferrer" className="text-primary hover:underline">{i.description}</a> : i.description}</td>
+                      <td className="py-2">{i.invoiceUrl?.startsWith("/") ? (
+                          <Link to={i.invoiceUrl} className="text-primary hover:underline">
+                            {i.description}
+                          </Link>
+                        ) : i.invoiceUrl ? (
+                          <a href={i.invoiceUrl} target="_blank" rel="noreferrer" className="text-primary hover:underline">
+                            {i.description}
+                          </a>
+                        ) : (
+                          i.description
+                        )}</td>
                       <td className="num py-2 text-right">{i.amountPaise ? rupees(i.amountPaise) : "—"}</td>
                       <td className={`py-2 text-right font-medium ${i.status === "Paid" ? "text-sage" : i.status === "Failed" ? "text-coral" : "text-muted"}`}>{i.status}</td>
                     </tr>

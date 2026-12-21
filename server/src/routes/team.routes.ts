@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { storeFile, uploader } from "../lib/storage.js";
 import { z } from "zod";
-import { assignableRoles, INDUSTRIES, ROLE_LABEL, ROLES, type Role, type TeamMemberDTO } from "@aeoncare/shared";
+import { assignableRoles, gstinState, INDUSTRIES, stateName, ROLE_LABEL, ROLES, type Role, type TeamMemberDTO } from "@aeoncare/shared";
 import { prisma } from "../lib/prisma.js";
 import { HttpError } from "../lib/httpError.js";
 import { runAsSystem } from "../lib/tenant.js";
@@ -167,8 +167,12 @@ orgRouter.patch("/", async (req, res, next) => {
         gstNumber: optionalText(15)
           .transform((v) => (v ? v.toUpperCase() : v))
           .refine((v) => !v || /^[0-9]{2}[A-Z0-9]{10}[0-9A-Z]{3}$/.test(v), "GSTIN should be 15 characters, e.g. 33ABCDE1234F1Z5"),
+        state: optionalText(2).refine((v) => !v || !!stateName(v), "Choose a state from the list"),
       })
       .parse(req.body);
+    // A valid GSTIN says which state the business is in.
+    const fromGstin = gstinState(input.gstNumber);
+    if (fromGstin) input.state = fromGstin;
     const org = await runAsSystem(() => prisma.organization.update({ where: { id: req.auth!.organizationId }, data: input }));
     res.json(org);
   } catch (err) {

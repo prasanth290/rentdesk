@@ -1,3 +1,4 @@
+import type { SubscriptionInvoiceSummaryDTO } from "./gst.js";
 // ---------------------------------------------------------------------------
 // Subscription plans (Phase 7b). Prices are in paise and INCLUDE 18% GST.
 // Change prices or limits here; Razorpay plans are created to match automatically.
@@ -99,6 +100,8 @@ export interface BillingDTO {
   usage: { branches: number; users: number };
   limits: { maxBranches: number | null; maxUsers: number | null };
   invoices: BillingInvoiceDTO[];
+  /** GST invoices issued for this business's subscription payments, newest first. */
+  taxInvoices: SubscriptionInvoiceSummaryDTO[];
   /** False until Razorpay keys are configured on the server. */
   paymentsEnabled: boolean;
 }

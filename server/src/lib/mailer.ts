@@ -120,7 +120,7 @@ export function sendWelcomeEmail(to: string, o: { name: string; businessName: st
 }
 
 type BillingMail =
-  | { kind: "receipt"; name: string; plan: string; amountPaise: number; until: Date | null }
+  | { kind: "receipt"; name: string; plan: string; amountPaise: number; until: Date | null; invoiceNumber?: string; invoiceId?: number }
   | { kind: "payment_failed"; name: string; plan: string }
   | { kind: "trial_ending"; name: string; businessName: string; days: number }
   | { kind: "grace_started"; name: string; businessName: string; readOnlyOn: Date }
@@ -138,8 +138,13 @@ export function sendBillingEmail(to: string, m: BillingMail) {
     case "receipt":
       return send(to, `Payment received: ${m.plan}`, layout({
         heading: "Thanks, payment received",
-        lines: [`Hi ${m.name},`, `We received ${rupees(m.amountPaise)} (including GST) for the ${m.plan}.`, m.until ? `Your plan is paid until ${longDate(m.until)}.` : ""].filter(Boolean),
-        button: { label: "View invoices", url: link },
+        lines: [
+          `Hi ${m.name},`,
+          `We received ${rupees(m.amountPaise)} (including GST) for the ${m.plan}.`,
+          m.until ? `Your plan is paid until ${longDate(m.until)}.` : "",
+          m.invoiceNumber ? `Your invoice ${m.invoiceNumber} is ready to view, print or save as PDF.` : "",
+        ].filter(Boolean),
+        button: m.invoiceId ? { label: "View invoice", url: `${appUrl()}/settings/billing/invoices/${m.invoiceId}` } : { label: "View invoices", url: link },
         footer,
       }), "Billing receipt", link);
     case "payment_failed":

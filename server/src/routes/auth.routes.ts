@@ -85,6 +85,7 @@ async function me(userId: number): Promise<MeDTO> {
         phone: org.phone,
         email: org.email,
         gstNumber: org.gstNumber,
+        state: org.state,
         nextPlan: org.nextPlan,
         plan: org.plan,
         trialEndsAt: org.trialEndsAt ? org.trialEndsAt.toISOString() : null,

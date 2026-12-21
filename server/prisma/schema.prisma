@@ -26,6 +26,8 @@ model Organization {
   phone              String?
   email              String?
   gstNumber          String?
+  /// GST state code (e.g. "33" Tamil Nadu): place of supply on RentDesk's invoices when there is no GSTIN.
+  state              String?
   /// trial | free | starter | growth | business (see shared/src/billing.ts)
   plan               String    @default("trial")
   trialEndsAt        DateTime?
@@ -814,6 +816,41 @@ model BillingEvent {
   createdAt      DateTime @default(now())
 
   @@index([organizationId])
+}
+
+/// GST invoice for one subscription payment to RentDesk. Buyer and seller details are copied in when
+/// it is issued, so later profile changes never alter an issued invoice. Numbers run per financial year.
+model SubscriptionInvoice {
+  id             Int       @id @default(autoincrement())
+  /// Tenant. Set automatically by the Prisma tenant extension (src/lib/prisma.ts).
+  organizationId Int       @default(0)
+  /// e.g. RD/26-27/0001 (at most 16 characters, as GST rules require)
+  number         String    @unique
+  issuedAt       DateTime  @default(now())
+  /// Razorpay payment id, so a payment is only ever invoiced once.
+  paymentId      String    @unique
+  plan           String
+  cycle          String
+  description    String
+  periodStart    DateTime?
+  periodEnd      DateTime?
+  sac            String
+  gstRate        Int
+  totalPaise     Int
+  taxablePaise   Int
+  cgstPaise      Int       @default(0)
+  sgstPaise      Int       @default(0)
+  igstPaise      Int       @default(0)
+  placeOfSupply  String
+  buyerName      String
+  buyerAddress   String?
+  buyerGstin     String?
+  buyerEmail     String?
+  /// InvoiceSellerDTO as it was when issued.
+  seller         Json
+
+  @@index([organizationId, issuedAt])
+  @@index([issuedAt])
 }
 
 /// Product-wide key/value settings (not per business), e.g. Razorpay plan ids.
