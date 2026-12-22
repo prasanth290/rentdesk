@@ -75,9 +75,8 @@ export async function getRentReport(f: RentReportFilters): Promise<RentReportDTO
       ...(f.assignedToId ? { assignedToId: f.assignedToId } : {}),
       ...(statusFilter
         ? { status: { in: f.includeCancelled ? statusFilter : statusFilter.filter((s) => s !== "Cancelled") } }
-        : f.includeCancelled
-          ? {}
-          : { status: { not: "Cancelled" } }),
+        : // Unfinished drafts aren't orders yet; cancelled ones only when asked for.
+          { status: { notIn: f.includeCancelled ? ["Draft"] : ["Draft", "Cancelled"] } }),
     },
     include: {
       customer: { select: { name: true, mobile: true } },
@@ -179,7 +178,7 @@ async function pnlTotals(from: string, to: string, basis: PnlBasis, branchId?: n
     }),
     basis === "billed"
       ? prisma.rentout.findMany({
-          where: { type: "rentout", status: { not: "Cancelled" }, rentFrom: range, ...(branchId ? { branchId } : {}) },
+          where: { type: "rentout", status: { notIn: ["Cancelled", "Draft"] }, rentFrom: range, ...(branchId ? { branchId } : {}) },
           select: { id: true, rentFrom: true, pricing: { select: { grandTotalCents: true } }, customer: { select: { name: true } } },
         })
       : Promise.resolve([]),

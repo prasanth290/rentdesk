@@ -2,6 +2,13 @@ import { prisma } from "../lib/prisma.js";
 import { rangesOverlap, TERMINAL_STATUSES, todayInKolkata } from "@aeoncare/shared";
 
 /**
+ * Orders that hold stock: open rentouts (drafts included, so two people building orders can't both
+ * take the last unit). Quotations are only offers and never hold stock; a converted quotation's
+ * rentout holds it instead.
+ */
+export const HOLDS_STOCK = { type: "rentout", status: { notIn: TERMINAL_STATUSES } };
+
+/**
  * §4.3 — the single date-range overlap availability check, shared by the asset picker,
  * Fleet Health, and (via getOutByAssetForRange) the Calendar Timeline. An asset is
  * selectable only if getAvailableQty(...) > 0 for the requested branch/date-range.
@@ -24,7 +31,7 @@ export async function getAvailableQty(
       assetId,
       branchId,
       ...(excludeLineItemId ? { id: { not: excludeLineItemId } } : {}),
-      rentout: { status: { notIn: TERMINAL_STATUSES } },
+      rentout: HOLDS_STOCK,
     },
     select: { qty: true, rentFrom: true, rentTo: true },
   });
@@ -53,7 +60,7 @@ export async function getOutByAssetForRange(
   const lineItems = await prisma.rentoutLineItem.findMany({
     where: {
       ...(branchId ? { branchId } : {}),
-      rentout: { status: { notIn: TERMINAL_STATUSES } },
+      rentout: HOLDS_STOCK,
     },
     select: { assetId: true, qty: true, rentFrom: true, rentTo: true },
   });

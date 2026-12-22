@@ -1,5 +1,6 @@
 import { prisma } from "../lib/prisma.js";
 import { HttpError } from "../lib/httpError.js";
+import { formatCentsINR } from "@aeoncare/shared";
 import { notifyRentPaymentReceived, notifyRefundMade } from "./notifications.service.js";
 import type { PaymentDTO, PaymentMode, PaymentPurpose } from "@aeoncare/shared";
 import type { Prisma } from "@prisma/client";
@@ -72,6 +73,8 @@ export async function recordPayment(
 ): Promise<PaymentDTO> {
   const rentout = await prisma.rentout.findUnique({ where: { id: rentoutId }, include: { customer: true } });
   if (!rentout) throw new HttpError(404, "Rentout not found");
+  if (rentout.type !== "rentout") throw new HttpError(400, "Payments are taken on rentouts, not quotations");
+  if (rentout.status === "Cancelled" || rentout.status === "Pending Cancel") throw new HttpError(409, `This order is "${rentout.status}"`);
 
   const payment = await prisma.payment.create({
     data: {
@@ -103,16 +106,28 @@ export async function recordPayment(
 }
 
 /**
- * §4.5: recording a refund is one transaction — insert the Payment row, flip the rentout's
- * status to "Pending Cancel", and write an AuditLog entry, atomically. The UI is expected to
- * show the "this will cancel this order" warning *before* calling this (client-side confirm),
- * then offer UNDO (see undoRefund) after commit.
+ * Money given back to the customer: a deposit refund (usually after the items come back, minus any
+ * damage) or a rent refund (an overpayment, or before cancelling). A refund never changes the order's
+ * status by itself; cancelling is its own action (confirmCancellation). Can't give back more than was taken.
  */
 export async function recordRefund(rentoutId: string, isDepositRefund: boolean, input: PaymentInput): Promise<PaymentDTO> {
-  const rentout = await prisma.rentout.findUnique({ where: { id: rentoutId }, include: { customer: true } });
+  const rentout = await prisma.rentout.findUnique({ where: { id: rentoutId }, include: { customer: true, payments: true } });
   if (!rentout) throw new HttpError(404, "Rentout not found");
+  if (rentout.type !== "rentout") throw new HttpError(400, "Refunds are made on rentouts, not quotations");
 
   const purpose: PaymentPurpose = isDepositRefund ? "deposit_refund" : "refund";
+  const sum = (kind: string) => rentout.payments.filter((p) => p.paymentPurpose === kind).reduce((n, p) => n + p.amountCents, 0);
+  const available = isDepositRefund ? sum("deposit") - sum("deposit_refund") : sum("payment") - sum("refund");
+  if (input.amountCents > available) {
+    throw new HttpError(
+      400,
+      available <= 0
+        ? isDepositRefund
+          ? "No deposit is held on this order"
+          : "No rent payment has been received on this order"
+        : `You can give back at most ${formatCentsINR(available)} (${isDepositRefund ? "deposit held" : "rent received"})`,
+    );
+  }
 
   const payment = await prisma.$transaction(async (tx) => {
     const created = await tx.payment.create({
@@ -129,14 +144,8 @@ export async function recordRefund(rentoutId: string, isDepositRefund: boolean, 
       },
       ...paymentWithCreatedBy,
     });
-    await tx.rentout.update({ where: { id: rentoutId }, data: { status: "Pending Cancel" } });
     await tx.auditLog.create({
-      data: {
-        action: "refund",
-        rentoutId,
-        beforeJson: JSON.stringify({ status: rentout.status }),
-        afterJson: JSON.stringify({ status: "Pending Cancel", paymentId: created.id }),
-      },
+      data: { action: "refund", rentoutId, beforeJson: JSON.stringify({ status: rentout.status }), afterJson: JSON.stringify({ paymentId: created.id, purpose, amountCents: input.amountCents }) },
     });
     return created;
   });
@@ -152,9 +161,21 @@ export async function recordRefund(rentoutId: string, isDepositRefund: boolean, 
   return toPaymentDTO(payment);
 }
 
+/**
+ * Cancel an order or quotation. Not once it's completed, and not while units are still with the customer
+ * (receive them first). Cancelled orders stop holding stock. Money already taken stays recorded:
+ * give it back with a refund.
+ */
 export async function confirmCancellation(rentoutId: string): Promise<void> {
-  const rentout = await prisma.rentout.findUnique({ where: { id: rentoutId } });
+  const rentout = await prisma.rentout.findUnique({ where: { id: rentoutId }, include: { lineItems: { include: { movements: { select: { kind: true, qty: true } } } } } });
   if (!rentout) throw new HttpError(404, "Rentout not found");
+  if (rentout.status === "Cancelled") throw new HttpError(409, "This order is already cancelled");
+  if (rentout.status === "Completed") throw new HttpError(409, "A completed order can't be cancelled");
+  const out = rentout.lineItems.reduce(
+    (n, li) => n + li.movements.reduce((m, mv) => m + (mv.kind === "deliver" ? mv.qty : -mv.qty), 0),
+    0,
+  );
+  if (out > 0) throw new HttpError(409, `${out} unit(s) are still with the customer. Receive them first, then cancel.`);
 
   await prisma.$transaction(async (tx) => {
     await tx.rentout.update({ where: { id: rentoutId }, data: { status: "Cancelled" } });
@@ -169,7 +190,7 @@ export async function confirmCancellation(rentoutId: string): Promise<void> {
   });
 }
 
-/** Deletes the refund payment and reverts status to Upcoming (pre-refund state), atomically — the UNDO action. */
+/** Take back a refund entered by mistake. Older refunds that moved the order to "Pending Cancel" put its status back. */
 export async function undoRefund(paymentId: number): Promise<void> {
   const payment = await prisma.payment.findUnique({ where: { id: paymentId } });
   if (!payment) throw new HttpError(404, "Payment not found");
@@ -178,16 +199,25 @@ export async function undoRefund(paymentId: number): Promise<void> {
   }
   const rentout = await prisma.rentout.findUnique({ where: { id: payment.rentoutId } });
   if (!rentout) throw new HttpError(404, "Rentout not found");
+  if (rentout.status === "Cancelled") throw new HttpError(409, "This order is cancelled; its refunds can't be changed");
+
+  let restore: string | null = null;
+  if (rentout.status === "Pending Cancel") {
+    const logs = await prisma.auditLog.findMany({ where: { rentoutId: rentout.id, action: "refund" }, orderBy: { id: "desc" } });
+    const log = logs.find((l) => (JSON.parse(l.afterJson ?? "{}") as { paymentId?: number }).paymentId === paymentId);
+    restore = log ? ((JSON.parse(log.beforeJson ?? "{}") as { status?: string }).status ?? "Upcoming") : null;
+  }
 
   await prisma.$transaction(async (tx) => {
+    await tx.notification.updateMany({ where: { relatedPaymentId: paymentId }, data: { relatedPaymentId: null } });
     await tx.payment.delete({ where: { id: paymentId } });
-    await tx.rentout.update({ where: { id: payment.rentoutId }, data: { status: "Upcoming" } });
+    if (restore) await tx.rentout.update({ where: { id: payment.rentoutId }, data: { status: restore } });
     await tx.auditLog.create({
       data: {
         action: "undo_refund",
         rentoutId: payment.rentoutId,
         beforeJson: JSON.stringify({ status: rentout.status, paymentId }),
-        afterJson: JSON.stringify({ status: "Upcoming" }),
+        afterJson: JSON.stringify({ status: restore ?? rentout.status }),
       },
     });
   });

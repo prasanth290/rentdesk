@@ -2,12 +2,14 @@ export function ConfirmDialog({
   title,
   message,
   confirmLabel = "Delete",
+  cancelLabel = "Cancel",
   onConfirm,
   onCancel,
 }: {
   title: string;
   message: string;
   confirmLabel?: string;
+  cancelLabel?: string;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
@@ -26,7 +28,7 @@ export function ConfirmDialog({
         <p className="mt-2 text-sm text-muted">{message}</p>
         <div className="mt-4 flex justify-end gap-2">
           <button type="button" onClick={onCancel} className="rounded-lg px-4 py-2 text-sm font-medium text-ink hover:bg-background">
-            Cancel
+            {cancelLabel}
           </button>
           <button
             type="button"

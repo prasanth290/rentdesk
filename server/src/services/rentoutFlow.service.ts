@@ -289,7 +289,7 @@ export async function serialOptions(rentoutId: string, lineItemId: number): Prom
 /** Serials of an asset on other active orders whose dates overlap, with how they are held. */
 async function heldSerials(assetId: number, excludeLineId: number, from: Date, to: Date) {
   const lines = await prisma.rentoutLineItem.findMany({
-    where: { assetId, id: { not: excludeLineId }, serialNo: { not: null }, rentout: { status: { notIn: [...TERMINAL_STATUSES, "Draft", "Pending Cancel"] } } },
+    where: { assetId, id: { not: excludeLineId }, serialNo: { not: null }, rentout: { type: "rentout", status: { notIn: [...TERMINAL_STATUSES, "Draft", "Pending Cancel"] } } },
     include: { rentout: { select: { id: true, rentTo: true, status: true } } },
   });
   const today = todayInKolkata();

@@ -288,6 +288,8 @@ export interface RentoutDTO {
   termsTemplate: string | null;
   orderSource: string | null;
   convertedFromId: string | null;
+  /** For a quotation that became an order: that rentout's id. */
+  convertedToId?: string | null;
   createdAt: string;
   updatedAt: string;
   lineItems: RentoutLineItemDTO[];

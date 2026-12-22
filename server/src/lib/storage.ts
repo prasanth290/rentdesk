@@ -62,12 +62,28 @@ export function uploader(opts: { kind: "image" | "document"; maxMB?: number; max
   });
 }
 
-function safeExt(name: string, mimetype: string): string {
-  const ext = path.extname(name).toLowerCase();
-  if (/^\.[a-z0-9]{1,5}$/.test(ext)) return ext;
-  if (mimetype === "image/png") return ".png";
-  if (mimetype === "application/pdf") return ".pdf";
-  return ".jpg";
+/**
+ * The file extension comes from the (already allowed) type, never from the uploaded name: a file
+ * called "x.html" sent as an image must not be served back as a web page.
+ */
+const EXT_BY_TYPE: Record<string, string> = {
+  "image/png": ".png",
+  "image/jpeg": ".jpg",
+  "image/jpg": ".jpg",
+  "image/webp": ".webp",
+  "image/gif": ".gif",
+  "image/heic": ".heic",
+  "image/heif": ".heif",
+  "application/pdf": ".pdf",
+  "application/msword": ".doc",
+  "application/vnd.ms-excel": ".xls",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": ".xlsx",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation": ".pptx",
+  "text/plain": ".txt",
+};
+function safeExt(_name: string, mimetype: string): string {
+  return EXT_BY_TYPE[mimetype] ?? ".bin";
 }
 
 /** Save an uploaded file for the current business and return the link to store in the database. */

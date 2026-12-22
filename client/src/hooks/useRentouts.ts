@@ -185,6 +185,15 @@ export function useConvertToRentout(quotationId: string) {
   });
 }
 
+/** Cancel an order or quotation (refused while units are still with the customer). */
+export function useCancelOrder(rentoutId: string) {
+  const invalidate = useInvalidateRentout(rentoutId);
+  return useMutation({
+    mutationFn: () => api.post<void>(`/rentouts/${rentoutId}/confirm-cancel`),
+    onSuccess: invalidate,
+  });
+}
+
 export interface AvailableAssetRow {
   asset: AssetDTO;
   availableQty: number;

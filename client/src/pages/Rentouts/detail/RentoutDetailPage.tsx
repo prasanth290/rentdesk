@@ -3,7 +3,8 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { diffInDays, formatDDMMYYYY, formatDateTime } from "@aeoncare/shared";
 import { Header } from "../../../components/layout/Header.js";
 import { StatusPill } from "../../../components/StatusPill.js";
-import { useConvertToRentout, useRentout } from "../../../hooks/useRentouts.js";
+import { useCancelOrder, useConvertToRentout, useRentout } from "../../../hooks/useRentouts.js";
+import { ConfirmDialog } from "../../../components/ConfirmDialog.js";
 import { DetailsTab } from "./DetailsTab.js";
 import { LineItemsTab } from "./LineItemsTab.js";
 import { DeliverAssetsTab } from "./DeliverAssetsTab.js";
@@ -36,10 +37,28 @@ export function RentoutDetailPage({ basePath }: { basePath: "/rentouts" | "/quot
   const { can } = useAuth();
   const { data: rentout, isLoading } = useRentout(id);
   const convertToRentout = useConvertToRentout(id ?? "");
+  const cancelOrder = useCancelOrder(id ?? "");
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [confirmCancel, setConfirmCancel] = useState(false);
 
   async function convert() {
-    const created = await convertToRentout.mutateAsync();
-    navigate(`/rentouts/${created.id}`);
+    setActionError(null);
+    try {
+      const created = await convertToRentout.mutateAsync();
+      navigate(`/rentouts/${created.id}`);
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : "Could not convert this quotation.");
+    }
+  }
+
+  async function cancel() {
+    setConfirmCancel(false);
+    setActionError(null);
+    try {
+      await cancelOrder.mutateAsync();
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : "Could not cancel this order.");
+    }
   }
 
   if (isLoading || !rentout) {
@@ -129,7 +148,12 @@ export function RentoutDetailPage({ basePath }: { basePath: "/rentouts" | "/quot
         >
           {rentout.type === "quotation" ? "Print quotation" : "Print invoice"}
         </Link>
-        {rentout.type === "quotation" && (
+        {rentout.type === "quotation" && rentout.convertedToId ? (
+          <Link to={`/rentouts/${rentout.convertedToId}`} className="rounded-lg bg-primary-soft px-3 py-1.5 text-sm font-medium text-primary hover:underline">
+            Converted to {rentout.convertedToId} →
+          </Link>
+        ) : null}
+        {rentout.type === "quotation" && !rentout.convertedToId && rentout.status !== "Cancelled" && can("rentals.edit") ? (
           <button
             type="button"
             disabled={convertToRentout.isPending}
@@ -138,8 +162,41 @@ export function RentoutDetailPage({ basePath }: { basePath: "/rentouts" | "/quot
           >
             Convert to Rentout
           </button>
-        )}
+        ) : null}
+        {!["Cancelled", "Completed"].includes(rentout.status) && can("rentals.cancel") ? (
+          <button
+            type="button"
+            disabled={cancelOrder.isPending}
+            onClick={() => setConfirmCancel(true)}
+            className="rounded-lg px-3 py-1.5 text-sm font-medium text-coral hover:bg-coral/10 disabled:opacity-50"
+          >
+            {rentout.type === "quotation" ? "Cancel quotation" : "Cancel order"}
+          </button>
+        ) : null}
       </div>
+      {rentout.convertedFromId ? (
+        <p className="mx-3 mt-2 text-xs text-muted">
+          Made from quotation{" "}
+          <Link to={`/quotations/${rentout.convertedFromId}`} className="font-medium text-primary hover:underline">
+            {rentout.convertedFromId}
+          </Link>
+        </p>
+      ) : null}
+      {actionError ? <p className="mx-3 mt-2 rounded-lg bg-[#FBE9E7] px-4 py-2 text-sm text-[#A8382C]">{actionError}</p> : null}
+      {confirmCancel ? (
+        <ConfirmDialog
+          title={rentout.type === "quotation" ? "Cancel this quotation?" : "Cancel this order?"}
+          message={
+            rentout.type === "quotation"
+              ? "The quotation is marked Cancelled. This can't be undone."
+              : `The order is marked Cancelled and its items are free for other bookings. Money already received stays recorded${rentout.paid > 0 || rentout.deposited > 0 ? ": give it back from the Payments tab if needed" : ""}. This can't be undone.`
+          }
+          confirmLabel={rentout.type === "quotation" ? "Cancel quotation" : "Cancel order"}
+          cancelLabel={rentout.type === "quotation" ? "Keep quotation" : "Keep order"}
+          onConfirm={cancel}
+          onCancel={() => setConfirmCancel(false)}
+        />
+      ) : null}
 
       <div className="px-6 py-6">
         {tab === "Details" && <DetailsTab rentout={rentout} />}

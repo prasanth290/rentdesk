@@ -110,7 +110,7 @@ export interface RentRevenueFilters extends DateRange {
 }
 
 export async function getRentRevenue(f: RentRevenueFilters): Promise<RentRevenueReportDTO> {
-  const status = f.status && f.status !== "all_others" ? { status: f.status } : { status: { not: "Cancelled" } };
+  const status = f.status && f.status !== "all_others" ? { status: f.status } : { status: { notIn: ["Cancelled", "Draft"] } };
   const rentouts = await prisma.rentout.findMany({
     where: {
       type: "rentout",

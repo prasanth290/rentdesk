@@ -37,6 +37,7 @@ const detailInclude = {
   lineItems: { include: { asset: { include: { images: { orderBy: { sortOrder: "asc" }, take: 1 } } }, movements: { select: { kind: true, qty: true } } }, orderBy: { id: "asc" } },
   pricing: true,
   payments: true,
+  convertedTo: { select: { id: true } },
 } satisfies Prisma.RentoutInclude;
 
 type RentoutWithRelations = Prisma.RentoutGetPayload<{ include: typeof detailInclude }>;
@@ -111,6 +112,7 @@ function toRentoutDTO(r: RentoutWithRelations): RentoutDTO {
     termsTemplate: r.termsTemplate,
     orderSource: r.orderSource,
     convertedFromId: r.convertedFromId,
+    convertedToId: r.convertedTo?.id ?? null,
     createdAt: r.createdAt.toISOString(),
     updatedAt: r.updatedAt.toISOString(),
     lineItems: r.lineItems.map((li) => ({
@@ -435,9 +437,18 @@ export async function finalize(rentoutId: string, expectedType: RecordType): Pro
 
 /** §4.6: conversion creates a fresh Rentout record and keeps a back-reference to the source quotation. */
 export async function convertToRentout(quotationId: string): Promise<RentoutDTO> {
-  const source = await prisma.rentout.findUnique({ where: { id: quotationId }, include: { lineItems: true, pricing: true } });
+  const source = await prisma.rentout.findUnique({ where: { id: quotationId }, include: { lineItems: { include: { asset: true } }, pricing: true, convertedTo: { select: { id: true } } } });
   if (!source) throw new HttpError(404, "Quotation not found");
   if (source.type !== "quotation") throw new HttpError(400, "Record is not a quotation");
+  if (source.convertedTo) throw new HttpError(409, `This quotation is already rentout ${source.convertedTo.id}`);
+  if (source.status === "Cancelled") throw new HttpError(409, "This quotation is cancelled");
+  if (!source.lineItems.length) throw new HttpError(400, "Add items to the quotation first");
+  // A quotation doesn't hold stock, so check it's still free now that it becomes an order.
+  for (const li of source.lineItems) {
+    if (li.asset.noInventoryTracking) continue;
+    const free = await getAvailableQty(li.assetId, li.branchId, li.rentFrom, li.rentTo);
+    if (free < li.qty) throw new HttpError(409, `Only ${free} of ${li.qty} × ${li.asset.name} are free for these dates now. Change the quotation's dates or quantity first.`);
+  }
 
   const newId = await nextRentoutId("rentout");
   await prisma.rentout.create({
@@ -508,6 +519,8 @@ export async function convertToRentout(quotationId: string): Promise<RentoutDTO>
         : { create: {} },
     },
   });
+  // The quotation is done: it stays as a record, linked to its rentout.
+  await prisma.rentout.update({ where: { id: source.id }, data: { status: "Completed" } });
   await notifyBookingConfirmed(newId);
   return (await getRentoutById(newId))!;
 }

@@ -1,7 +1,7 @@
 import { prisma } from "../lib/prisma.js";
 import { splitSerials, todayInKolkata, TERMINAL_STATUSES } from "@aeoncare/shared";
 import type { InventorySummaryDTO, SerialNumberRowDTO, StockOverviewRowDTO } from "@aeoncare/shared";
-import { getOutByAssetForRange } from "./availability.service.js";
+import { getOutByAssetForRange, HOLDS_STOCK } from "./availability.service.js";
 
 export interface StockOverviewFilters {
   branchId?: number;
@@ -32,7 +32,7 @@ export async function getStockOverview(filters: StockOverviewFilters): Promise<S
     where: {
       ...(filters.branchId ? { branchId: filters.branchId } : {}),
       rentFrom: { gt: today },
-      rentout: { status: { notIn: TERMINAL_STATUSES } },
+      rentout: HOLDS_STOCK,
     },
     select: { assetId: true, branchId: true, qty: true },
   });
@@ -119,7 +119,7 @@ export async function getSerialNumbers(filters: SerialNumberFilters): Promise<Se
   });
 
   const outSerials = await prisma.rentoutLineItem.findMany({
-    where: { serialNo: { not: null }, rentout: { status: { notIn: TERMINAL_STATUSES } } },
+    where: { serialNo: { not: null }, rentout: HOLDS_STOCK },
     select: { serialNo: true },
   });
   const outSet = new Set(outSerials.flatMap((s) => splitSerials(s.serialNo)));

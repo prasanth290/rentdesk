@@ -173,10 +173,23 @@ export function permissionFor(method: string, path: string): Permission | null {
   return "rentals.edit";
 }
 
+/** The request path as the rules see it: no query, no trailing slash, repeated slashes collapsed, lower case. */
+export function normalisedPath(req: Request): string {
+  let path = req.originalUrl.split("?")[0] ?? "";
+  try {
+    path = decodeURIComponent(path);
+  } catch {
+    /* keep it as sent */
+  }
+  return path.replace(/\/{2,}/g, "/").replace(/\/+$/, "").toLowerCase() || "/";
+}
+
 /** Enforces the RULES table. Mount after requireAuth. */
 export function authorize(req: Request, res: Response, next: NextFunction) {
   const method = req.method === "HEAD" ? "GET" : req.method;
-  const path = (req.originalUrl.split("?")[0] ?? "").replace(/\/+$/, "") || "/";
+  // Express matches routes case-insensitively and decodes nothing here, so compare in lower case:
+  // otherwise "/api/Payments/1" would reach the payments router while skipping the payments rule.
+  const path = normalisedPath(req);
   const needed = permissionFor(method, path);
   if (needed && !req.auth?.permissions.includes(needed)) {
     return res.status(403).json({ error: "Your role doesn't allow this. Ask an owner or admin." });
@@ -198,8 +211,7 @@ const ALWAYS_ALLOWED = /^\/api\/(auth|billing|platform|notifications)(\/|$)/;
 export async function enforceAccess(req: Request, res: Response, next: NextFunction) {
   try {
     if (req.method === "GET" || req.method === "HEAD" || !req.auth) return next();
-    const path = req.originalUrl.split("?")[0] ?? "";
-    if (ALWAYS_ALLOWED.test(path)) return next();
+    if (ALWAYS_ALLOWED.test(normalisedPath(req))) return next();
     const access = await accessFor(req.auth.organizationId);
     if (access.canWrite) return next();
     res.status(402).json({

@@ -54,9 +54,17 @@ export function PaymentsTab({ rentout }: { rentout: RentoutDTO }) {
 
   const [refundOpen, setRefundOpen] = useState(false);
   const [refundAmount, setRefundAmount] = useState("");
-  const [refundIsDeposit, setRefundIsDeposit] = useState(false);
+  const [refundIsDeposit, setRefundIsDeposit] = useState(true);
   const [confirmRefund, setConfirmRefund] = useState(false);
-  const [undoState, setUndoState] = useState<{ paymentId: number } | null>(null);
+  const [refundError, setRefundError] = useState<string | null>(null);
+  /** What can still be given back of each kind. */
+  const refundable = refundIsDeposit ? Math.max(0, rentout.deposited) : Math.max(0, rentout.paid);
+  function chooseRefund(deposit: boolean) {
+    setRefundIsDeposit(deposit);
+    setRefundError(null);
+    setRefundAmount(rupees(deposit ? Math.max(0, rentout.deposited) : Math.max(0, -balance)));
+  }
+  const [undoState, setUndoState] = useState<{ paymentId: number; label: string } | null>(null);
 
   if (!rentout.pricing) return null;
 
@@ -92,15 +100,20 @@ export function PaymentsTab({ rentout }: { rentout: RentoutDTO }) {
 
   async function submitRefund() {
     setConfirmRefund(false);
-    const result = await recordRefund.mutateAsync({
-      amountCents: cents(refundAmount),
-      paymentDate: todayISO(),
-      paymentMode: mode,
-      isDepositRefund: refundIsDeposit,
-    });
-    setRefundOpen(false);
-    setRefundAmount("");
-    setUndoState({ paymentId: result.id });
+    setRefundError(null);
+    try {
+      const result = await recordRefund.mutateAsync({
+        amountCents: cents(refundAmount),
+        paymentDate: todayISO(),
+        paymentMode: mode,
+        isDepositRefund: refundIsDeposit,
+      });
+      setRefundOpen(false);
+      setRefundAmount("");
+      setUndoState({ paymentId: result.id, label: `${refundIsDeposit ? "Deposit" : "Rent"} refund of ${formatCentsINR(result.amountCents)} recorded.` });
+    } catch (e) {
+      setRefundError(e instanceof Error ? e.message : "Could not record the refund.");
+    }
   }
 
   return (
@@ -224,21 +237,56 @@ export function PaymentsTab({ rentout }: { rentout: RentoutDTO }) {
           )}
         </section>
 
-        {isRentout && open && can("rentals.cancel") ? (
-          <section className="rounded-xl border border-coral/30 p-4">
-            <button type="button" onClick={() => setRefundOpen((v) => !v)} className="text-sm font-medium text-coral hover:underline">
-              {refundOpen ? "Hide refund" : "Issue a refund…"}
-            </button>
+        {isRentout && open && can("rentals.cancel") && (rentout.deposited > 0 || rentout.paid > 0) ? (
+          <section className="rounded-xl border border-line p-4">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-ink">Give money back</h3>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!refundOpen) chooseRefund(rentout.deposited > 0);
+                  setRefundOpen((v) => !v);
+                }}
+                className="text-sm font-medium text-primary hover:underline"
+              >
+                {refundOpen ? "Close" : "Refund…"}
+              </button>
+            </div>
             {refundOpen ? (
-              <div className="mt-3 flex flex-wrap items-end gap-2">
-                <FloatInput label="Refund amount" type="number" min={0} className="w-40" value={refundAmount} onChange={(e) => setRefundAmount(e.target.value)} />
-                <label className="flex items-center gap-1.5 pb-2 text-xs text-muted">
-                  <input type="checkbox" checked={refundIsDeposit} onChange={(e) => setRefundIsDeposit(e.target.checked)} />
-                  Deposit refund
-                </label>
-                <button type="button" disabled={!cents(refundAmount)} onClick={() => setConfirmRefund(true)} className="rounded-lg bg-coral px-4 py-2 text-sm font-medium text-white hover:bg-coral/90 disabled:opacity-50">
-                  Submit refund
-                </button>
+              <div className="mt-3 flex flex-col gap-3">
+                <div className="flex flex-wrap gap-2 text-sm">
+                  {[
+                    { deposit: true, label: "Return deposit", hint: `${formatCentsINR(Math.max(0, rentout.deposited))} held`, off: rentout.deposited <= 0 },
+                    { deposit: false, label: "Refund rent", hint: balance < 0 ? `${formatCentsINR(-balance)} overpaid` : `${formatCentsINR(Math.max(0, rentout.paid))} received`, off: rentout.paid <= 0 },
+                  ].map((o) => (
+                    <button
+                      key={o.label}
+                      type="button"
+                      disabled={o.off}
+                      onClick={() => chooseRefund(o.deposit)}
+                      className={clsx("rounded-lg border px-3 py-2 text-left disabled:opacity-40", refundIsDeposit === o.deposit ? "border-primary bg-primary-soft/40" : "border-line")}
+                    >
+                      <span className="block font-semibold text-ink">{o.label}</span>
+                      <span className="block text-xs text-muted">{o.hint}</span>
+                    </button>
+                  ))}
+                </div>
+                <div className="flex flex-wrap items-end gap-2">
+                  <FloatInput label="Amount to give back" type="number" min={0} className="w-44" value={refundAmount} onChange={(e) => setRefundAmount(e.target.value)} />
+                  <button
+                    type="button"
+                    disabled={!cents(refundAmount) || cents(refundAmount) > refundable || recordRefund.isPending}
+                    onClick={() => setConfirmRefund(true)}
+                    className="rounded-lg bg-coral px-4 py-2 text-sm font-medium text-white hover:bg-coral/90 disabled:opacity-50"
+                  >
+                    Record refund
+                  </button>
+                </div>
+                <p className="text-xs text-muted">
+                  {refundIsDeposit ? "Keep back any amount for damage or missing items, as per your terms." : "Use this for an overpayment, or before cancelling an order."} Paid by {PAYMENT_MODE_LABELS[mode]} (change the mode above). This doesn't cancel the order.
+                </p>
+                {cents(refundAmount) > refundable ? <p className="text-xs text-coral">At most {formatCentsINR(refundable)} can be given back.</p> : null}
+                {refundError ? <p className="text-xs text-coral">{refundError}</p> : null}
               </div>
             ) : null}
           </section>
@@ -247,9 +295,9 @@ export function PaymentsTab({ rentout }: { rentout: RentoutDTO }) {
 
       {confirmRefund && (
         <ConfirmDialog
-          title="Refund this rentout?"
-          message='Making this refund will cancel this order. The status will move to "Pending Cancel" and can be undone shortly after.'
-          confirmLabel="Confirm refund"
+          title={refundIsDeposit ? "Return deposit?" : "Refund rent?"}
+          message={`Record ${formatCentsINR(cents(refundAmount))} given back to ${rentout.customerName}. The order's status stays as it is.`}
+          confirmLabel="Record refund"
           onConfirm={submitRefund}
           onCancel={() => setConfirmRefund(false)}
         />
@@ -257,7 +305,7 @@ export function PaymentsTab({ rentout }: { rentout: RentoutDTO }) {
 
       {undoState && (
         <UndoBanner
-          message="Refund recorded — order moved to Pending Cancel."
+          message={undoState.label}
           onUndo={async () => {
             await undoRefund.mutateAsync(undoState.paymentId);
             setUndoState(null);
