@@ -120,4 +120,6 @@ export interface PlatformOrgDTO {
   rentouts: number;
   createdAt: string;
   ownerEmail: string | null;
+  /** No owner can sign in yet (e.g. the business that existed before logins): it needs a setup link. */
+  needsOwnerSetup: boolean;
 }

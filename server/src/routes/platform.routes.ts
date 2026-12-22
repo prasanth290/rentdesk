@@ -5,6 +5,7 @@ import { prisma } from "../lib/prisma.js";
 import { runAsSystem } from "../lib/tenant.js";
 import { HttpError } from "../lib/httpError.js";
 import { isPlatformAdmin } from "../middleware/auth.js";
+import { ownerSetupLink } from "./auth.routes.js";
 import { forgetAccess } from "../services/billing.service.js";
 import { findInvoice, getSeller, invoicesCsv, listInvoices, saveSeller, toInvoiceDTO, toInvoiceSummary } from "../services/invoice.service.js";
 
@@ -23,10 +24,11 @@ platformRouter.get("/orgs", async (_req, res, next) => {
   try {
     const rows = await runAsSystem(async () => {
       const orgs = await prisma.organization.findMany({ orderBy: { createdAt: "desc" } });
-      const [users, rentouts, owners] = await Promise.all([
+      const [users, rentouts, owners, loginOwners] = await Promise.all([
         prisma.user.groupBy({ by: ["organizationId"], where: { active: true, email: { not: null } }, _count: { _all: true } }),
         prisma.rentout.groupBy({ by: ["organizationId"], _count: { _all: true } }),
         prisma.user.findMany({ where: { role: "owner", active: true, email: { not: null } }, select: { organizationId: true, email: true }, orderBy: { id: "asc" } }),
+        prisma.user.findMany({ where: { role: "owner", active: true, passwordHash: { not: null } }, select: { organizationId: true } }),
       ]);
       const count = (list: { organizationId: number; _count: { _all: number } }[], id: number) => list.find((x) => x.organizationId === id)?._count._all ?? 0;
       return orgs.map<PlatformOrgDTO>((o) => ({
@@ -43,9 +45,22 @@ platformRouter.get("/orgs", async (_req, res, next) => {
         rentouts: count(rentouts, o.id),
         createdAt: o.createdAt.toISOString(),
         ownerEmail: owners.find((w) => w.organizationId === o.id)?.email ?? null,
+        needsOwnerSetup: !loginOwners.some((w) => w.organizationId === o.id),
       }));
     });
     res.json(rows);
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** A fresh one-time owner setup link for a business with no owner login (the older link stops working). */
+platformRouter.post("/orgs/:id/setup-link", async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const org = await runAsSystem(() => prisma.organization.findUnique({ where: { id } }));
+    if (!org) throw new HttpError(404, "Business not found");
+    res.json({ link: await ownerSetupLink(id), expiresInDays: 7 });
   } catch (err) {
     next(err);
   }

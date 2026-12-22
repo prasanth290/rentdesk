@@ -300,25 +300,37 @@ router.post("/setup", async (req, res, next) => {
   }
 });
 
+/** Does this business have an owner who can sign in? */
+async function hasOwnerLogin(organizationId: number) {
+  return !!(await runAsSystem(() => prisma.user.findFirst({ where: { organizationId, role: "owner", active: true, passwordHash: { not: null } } })));
+}
+
 /**
- * On start-up: any organisation without an owner who can sign in gets a fresh one-time setup link
- * in the server log. This is how the business that existed before logins claims its account.
+ * A one-time link (valid 7 days) for a business with no owner login to create one. Only the newest link works.
+ * Used from the product admin page, and printed at start-up when running locally.
+ */
+export async function ownerSetupLink(organizationId: number): Promise<string> {
+  if (await hasOwnerLogin(organizationId)) throw new HttpError(409, "This business already has an owner login");
+  const placeholder = await runAsTenant({ organizationId, userId: null, role: "owner" }, async () => {
+    return (
+      (await prisma.user.findFirst({ where: { role: "owner", passwordHash: null } })) ??
+      (await prisma.user.create({ data: { name: "Owner", role: "owner" } }))
+    );
+  });
+  const token = await issueToken(placeholder.id, "setup", 7);
+  return `${appUrl()}/setup/${token}`;
+}
+
+/**
+ * On start-up (local only): any organisation without an owner who can sign in gets a fresh setup link in the log.
+ * Skipped on Vercel, where every cold start would replace the link; use the product admin page there.
  */
 export async function printSetupLinks() {
+  if (process.env.VERCEL) return;
   const orgs = await runAsSystem(() => prisma.organization.findMany());
   for (const org of orgs) {
-    const owner = await runAsSystem(() =>
-      prisma.user.findFirst({ where: { organizationId: org.id, role: "owner", active: true, passwordHash: { not: null } } }),
-    );
-    if (owner) continue;
-    const placeholder = await runAsTenant({ organizationId: org.id, userId: null, role: "owner" }, async () => {
-      return (
-        (await prisma.user.findFirst({ where: { role: "owner", passwordHash: null } })) ??
-        (await prisma.user.create({ data: { name: "Owner", role: "owner" } }))
-      );
-    });
-    const token = await issueToken(placeholder.id, "setup", 7);
-    console.log(`[auth] "${org.name}" has no owner login yet. Create it here (valid 7 days): ${appUrl()}/setup/${token}`);
+    if (await hasOwnerLogin(org.id)) continue;
+    console.log(`[auth] "${org.name}" has no owner login yet. Create it here (valid 7 days): ${await ownerSetupLink(org.id)}`);
   }
 }
 

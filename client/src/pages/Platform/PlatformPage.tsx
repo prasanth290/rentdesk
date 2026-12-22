@@ -22,6 +22,15 @@ export function PlatformPage() {
   const qc = useQueryClient();
   const orgs = useQuery({ queryKey: ["platform", "orgs"], queryFn: () => api.get<PlatformOrgDTO[]>("/platform/orgs"), enabled: !!me?.user.isPlatformAdmin });
   const [error, setError] = useState<string | null>(null);
+  const [setup, setSetup] = useState<{ org: string; link: string; copied?: boolean } | null>(null);
+  const makeLink = useMutation({
+    mutationFn: (o: PlatformOrgDTO) => api.post<{ link: string }>(`/platform/orgs/${o.id}/setup-link`, {}).then((r) => ({ org: o.name, link: r.link })),
+    onSuccess: (r) => {
+      setError(null);
+      setSetup(r);
+    },
+    onError: (e) => setError((e as Error).message),
+  });
   const act = useMutation({
     mutationFn: ({ id, a }: { id: number; a: Action }) => api.patch(`/platform/orgs/${id}`, a),
     onSuccess: () => {
@@ -47,6 +56,29 @@ export function PlatformPage() {
         </p>
       </div>
       {error ? <p className="rounded-lg bg-[#FBE9E7] px-4 py-2 text-sm text-[#A8382C]">{error}</p> : null}
+      {setup ? (
+        <div className="rounded-xl border border-primary/30 bg-primary-soft px-4 py-3 text-sm">
+          <div className="flex items-start gap-3">
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold text-ink">Owner setup link for {setup.org}</p>
+              <p className="mt-0.5 text-xs text-muted">
+                Valid 7 days, works once. Open it (signed out, or in a private window) or send it to the owner: they choose their name, email and password. Making a new link stops this one.
+              </p>
+              <code className="mt-2 block break-all rounded-md bg-surface px-2 py-1.5 text-xs text-ink">{setup.link}</code>
+            </div>
+            <button type="button" onClick={() => setSetup(null)} aria-label="Close" className="text-muted hover:text-ink">
+              ✕
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={() => void navigator.clipboard.writeText(setup.link).then(() => setSetup({ ...setup, copied: true }))}
+            className="mt-2 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-white hover:bg-primary-dark"
+          >
+            {setup.copied ? "Copied ✓" : "Copy link"}
+          </button>
+        </div>
+      ) : null}
       <div className="overflow-x-auto rounded-xl border border-line bg-surface">
         <table className="w-full min-w-[960px] text-sm">
           <thead>
@@ -72,7 +104,15 @@ export function PlatformPage() {
                   <span className="font-medium text-ink">{o.name}</span>
                   <span className="block text-xs capitalize text-muted">{o.industry}</span>
                 </td>
-                <td className="px-3 py-2.5 text-muted">{o.ownerEmail ?? "—"}</td>
+                <td className="px-3 py-2.5 text-muted">
+                  {o.needsOwnerSetup ? (
+                    <button type="button" disabled={makeLink.isPending} onClick={() => makeLink.mutate(o)} className="rounded-md bg-[#FFF4E0] px-2 py-0.5 text-xs font-semibold text-[#8A5A00] hover:underline">
+                      No login · Get setup link
+                    </button>
+                  ) : (
+                    (o.ownerEmail ?? "—")
+                  )}
+                </td>
                 <td className="px-3 py-2.5">{PLAN_LABEL[o.plan]}</td>
                 <td className="px-3 py-2.5">
                   <span className={`rounded-md px-2 py-0.5 text-xs font-semibold ${STATUS[o.status].cls}`}>{STATUS[o.status].label}</span>
