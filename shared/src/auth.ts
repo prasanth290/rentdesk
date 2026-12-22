@@ -156,6 +156,8 @@ export interface MeDTO {
     gstNumber: string | null;
     /** GST state code (e.g. "33"), for the place of supply on RentDesk's invoices. */
     state: string | null;
+    /** Code in front of order numbers (ZDR-R100001); "" = plain numbers; null = made on first order. */
+    numberPrefix: string | null;
     /** A paid plan chosen to start at the end of the trial / current period. */
     nextPlan: string | null;
     plan: string;

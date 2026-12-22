@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import type { NotificationDTO } from "@aeoncare/shared";
+import { isQuotationId, type NotificationDTO } from "@aeoncare/shared";
 import { Header } from "../../components/layout/Header.js";
 import { useMarkAllNotificationsRead, useMarkNotificationRead, useNotifications } from "../../hooks/useNotifications.js";
 
@@ -51,7 +51,7 @@ function NotificationRow({ notification }: { notification: NotificationDTO }) {
             <button
               type="button"
               onClick={() =>
-                navigate(notification.relatedRentoutId!.startsWith("Q") ? `/quotations/${notification.relatedRentoutId}` : `/rentouts/${notification.relatedRentoutId}`)
+                navigate(isQuotationId(notification.relatedRentoutId!) ? `/quotations/${notification.relatedRentoutId}` : `/rentouts/${notification.relatedRentoutId}`)
               }
               className="text-primary hover:underline"
             >

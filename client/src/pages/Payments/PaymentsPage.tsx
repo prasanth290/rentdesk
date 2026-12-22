@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import clsx from "clsx";
-import { PAYMENT_MODES, PAYMENT_PURPOSES, STATUS_COLORS, formatCentsINR, formatDDMMYYYY, type PaymentDTO } from "@aeoncare/shared";
+import { PAYMENT_MODES, PAYMENT_PURPOSES, STATUS_COLORS, formatCentsINR, formatDDMMYYYY, type PaymentDTO, isQuotationId } from "@aeoncare/shared";
 import { Header } from "../../components/layout/Header.js";
 import { Dropdown, IconButton } from "../../components/Dropdown.js";
 import { ConfirmDialog } from "../../components/ConfirmDialog.js";
@@ -209,7 +209,7 @@ export function PaymentsPage() {
                 return (
                   <tr key={p.id} className="hover:bg-slate-50">
                     <td className={td}>
-                      <Link to={`${p.rentoutId.startsWith("Q") ? "/quotations" : "/rentouts"}/${p.rentoutId}`} className="font-semibold text-primary hover:underline">
+                      <Link to={`${isQuotationId(p.rentoutId) ? "/quotations" : "/rentouts"}/${p.rentoutId}`} className="font-semibold text-primary hover:underline">
                         {p.rentoutId}
                       </Link>
                       {p.rentoutStatus ? (

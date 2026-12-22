@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { GST_STATES, gstinState, INDUSTRIES, PASSWORD_MIN, ROLE_LABEL } from "@aeoncare/shared";
+import { GST_STATES, gstinState, INDUSTRIES, PASSWORD_MIN, ROLE_LABEL, suggestNumberPrefix } from "@aeoncare/shared";
 import { FloatInput, FloatSelect, btn } from "../../components/form/Float.js";
 import { api } from "../../lib/api.js";
 import { ME_KEY, useAuth } from "../../state/authStore.js";
@@ -24,6 +24,7 @@ export function BusinessProfilePage() {
   const org = me!.organization;
   const [name, setName] = useState(org.name);
   const [industry, setIndustry] = useState(org.industry);
+  const [code, setCode] = useState(org.numberPrefix ?? "");
   const [details, setDetails] = useState({ address: org.address ?? "", phone: org.phone ?? "", email: org.email ?? "", gstNumber: org.gstNumber ?? "", state: org.state ?? "" });
   const [logoMsg, setLogoMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [logoBusy, setLogoBusy] = useState(false);
@@ -37,7 +38,8 @@ export function BusinessProfilePage() {
     e.preventDefault();
     setOrgMsg(null);
     try {
-      await api.patch("/org", { name, industry, ...details });
+      const codeChanged = code.trim() && code.trim().toUpperCase() !== (org.numberPrefix ?? "");
+      await api.patch("/org", { name, industry, ...details, ...(codeChanged ? { numberPrefix: code.trim().toUpperCase() } : {}) });
       await qc.invalidateQueries({ queryKey: ME_KEY });
       setOrgMsg({ ok: true, text: "Saved" });
     } catch (err) {
@@ -138,6 +140,23 @@ export function BusinessProfilePage() {
               </option>
             ))}
           </FloatSelect>
+          <div className="sm:col-span-2">
+            <FloatInput
+              label="Order number code"
+              value={code}
+              maxLength={4}
+              disabled={!editable}
+              placeholder={org.numberPrefix === "" ? "None" : suggestNumberPrefix(name)}
+              onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
+            />
+            <p className="mt-1 text-xs text-muted">
+              {(() => {
+                const c = code.trim() || (org.numberPrefix === "" ? "" : suggestNumberPrefix(name));
+                const eg = c ? `${c}-R100001, ${c}-Q100001` : "R100001, Q100001";
+                return `Your orders and quotations are numbered like ${eg}. 2 to 4 letters or digits; changing it only affects new numbers.`;
+              })()}
+            </p>
+          </div>
           <p className="text-xs text-muted sm:col-span-2">
             Plan: <strong className="capitalize text-ink">{org.plan}</strong>
             {org.plan === "trial" && org.trialEndsAt ? ` · trial ends ${new Date(org.trialEndsAt).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })}` : ""}

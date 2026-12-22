@@ -16,6 +16,7 @@ import {
   type CustomRoleDTO,
   type Role,
   type TeamMemberDTO,
+  NUMBER_PREFIX_RE,
 } from "@aeoncare/shared";
 import { prisma } from "../lib/prisma.js";
 import { HttpError } from "../lib/httpError.js";
@@ -301,8 +302,18 @@ orgRouter.patch("/", async (req, res, next) => {
           .transform((v) => (v ? v.toUpperCase() : v))
           .refine((v) => !v || /^[0-9]{2}[A-Z0-9]{10}[0-9A-Z]{3}$/.test(v), "GSTIN should be 15 characters, e.g. 33ABCDE1234F1Z5"),
         state: optionalText(2).refine((v) => !v || !!stateName(v), "Choose a state from the list"),
+        numberPrefix: z
+          .string()
+          .trim()
+          .transform((v) => v.toUpperCase())
+          .refine((v) => NUMBER_PREFIX_RE.test(v), "Use 2 to 4 letters or digits, starting with a letter (e.g. ABC)")
+          .optional(),
       })
       .parse(req.body);
+    if (input.numberPrefix) {
+      const taken = await runAsSystem(() => prisma.organization.findFirst({ where: { numberPrefix: input.numberPrefix, id: { not: req.auth!.organizationId } } }));
+      if (taken) throw new HttpError(409, `The code ${input.numberPrefix} is already used by another business. Try another.`);
+    }
     // A valid GSTIN says which state the business is in.
     const fromGstin = gstinState(input.gstNumber);
     if (fromGstin) input.state = fromGstin;

@@ -1,7 +1,7 @@
 import { TableCard, usePagination } from "../../components/table/TableCard.js";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { formatCentsINR, formatDDMMYYYY, toCents } from "@aeoncare/shared";
+import { formatCentsINR, formatDDMMYYYY, toCents, isQuotationId } from "@aeoncare/shared";
 import { Header } from "../../components/layout/Header.js";
 import { Modal } from "../../components/Modal.js";
 import { useUsers } from "../../hooks/useAssets.js";
@@ -200,7 +200,7 @@ export function ExpensesPage() {
                     {e.expenseType === "rentout" && e.rentoutId ? (
                       <button
                         type="button"
-                        onClick={() => navigate(e.rentoutId!.startsWith("Q") ? `/quotations/${e.rentoutId}` : `/rentouts/${e.rentoutId}`)}
+                        onClick={() => navigate(isQuotationId(e.rentoutId!) ? `/quotations/${e.rentoutId}` : `/rentouts/${e.rentoutId}`)}
                         className="text-primary hover:underline"
                       >
                         {e.rentoutId}

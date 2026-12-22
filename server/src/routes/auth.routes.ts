@@ -86,6 +86,7 @@ async function me(userId: number): Promise<MeDTO> {
         phone: org.phone,
         email: org.email,
         gstNumber: org.gstNumber,
+        numberPrefix: org.numberPrefix,
         state: org.state,
         nextPlan: org.nextPlan,
         plan: org.plan,

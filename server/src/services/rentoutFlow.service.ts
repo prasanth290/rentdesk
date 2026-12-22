@@ -1,3 +1,4 @@
+import { nextReceiptNo } from "./numbering.service.js";
 import { prisma, type Tx } from "../lib/prisma.js";
 import { HttpError } from "../lib/httpError.js";
 import { currentTenant } from "../lib/tenant.js";
@@ -163,11 +164,6 @@ export interface ReceiveInput {
   at?: string | null;
   note?: string | null;
   photoUrls?: string[];
-}
-
-async function nextReceiptNo(): Promise<string> {
-  const c = await prisma.counter.upsert({ where: { scope: "return_receipt" }, create: { scope: "return_receipt", value: 100001 }, update: { value: { increment: 1 } } });
-  return `RC${c.value}`;
 }
 
 /** Damaged units go to maintenance at the branch they were rented from, so they aren't offered again until fixed. */

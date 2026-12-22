@@ -19,6 +19,9 @@ model Organization {
   id                 Int       @id @default(autoincrement())
   name               String
   slug               String    @unique
+  /// Code in front of this business's order numbers (ZDR → ZDR-R100001), unique across businesses.
+  /// "" = the original business, which keeps plain R100001-style numbers. Null = not chosen yet (made on first use).
+  numberPrefix       String?   @unique
   industry           String    @default("general")
   logoUrl            String?
   /// Shown on receipts and documents.
@@ -796,7 +799,7 @@ model Expense {
   id             Int      @id @default(autoincrement())
   /// Tenant. Set automatically by the Prisma tenant extension (src/lib/prisma.ts) — never by callers.
   organizationId Int      @default(0)
-  number         String   @unique // e.g. "EXP1001"
+  number         String // e.g. "EXP1001", per business
   title          String   @default("")
   expenseDate    DateTime
   expenseType    String   @default("global") // 'global' | 'rentout'
@@ -815,6 +818,8 @@ model Expense {
   bills ExpenseBill[]
 
   @@index([organizationId])
+
+  @@unique([organizationId, number])
 }
 
 model ExpenseBill {
