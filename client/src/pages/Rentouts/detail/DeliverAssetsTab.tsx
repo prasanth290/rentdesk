@@ -45,6 +45,9 @@ export function DeliverAssetsTab({ rentout }: { rentout: RentoutDTO }) {
   const [note, setNote] = useState("");
   const [photos, setPhotos] = useState<File[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [movedNote, setMovedNote] = useState<string | null>(null);
+  /** Handing over before the rent starts moves the start to the handover day. */
+  const early = !!at && at < rentout.rentFrom.slice(0, 10);
 
   const qtyOf = (li: RentoutLineItemDTO & { id: number }) => qty[li.id] ?? left(li);
   const serialsOf = (li: RentoutLineItemDTO & { id: number }) => (serials[li.id] ?? suggested(li)).slice(0, qtyOf(li));
@@ -61,6 +64,7 @@ export function DeliverAssetsTab({ rentout }: { rentout: RentoutDTO }) {
 
   async function submit() {
     setError(null);
+    const wasEarly = early;
     try {
       await deliver.mutateAsync({
         payload: {
@@ -76,6 +80,11 @@ export function DeliverAssetsTab({ rentout }: { rentout: RentoutDTO }) {
       setSerials({});
       setNote("");
       setPhotos([]);
+      setMovedNote(
+        wasEarly
+          ? `Handed over early, so the rent now starts ${formatDDMMYYYY(at)} (was ${formatDDMMYYYY(rentout.rentFrom)}). The price hasn't changed: update it on Rent items if you charge for the extra days.`
+          : null,
+      );
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not record the delivery.");
     }
@@ -177,6 +186,14 @@ export function DeliverAssetsTab({ rentout }: { rentout: RentoutDTO }) {
       </div>
 
       {error && !confirm ? <p className="text-sm text-coral">{error}</p> : null}
+      {movedNote ? (
+        <div className="flex items-start gap-3 rounded-lg bg-amber/15 px-4 py-3 text-sm text-[#8A5A0B]">
+          <span className="flex-1">{movedNote}</span>
+          <button type="button" onClick={() => setMovedNote(null)} aria-label="Dismiss" className="hover:text-ink">
+            ✕
+          </button>
+        </div>
+      ) : null}
 
       {canAct && delivered < total ? (
         <div className="flex justify-end">
@@ -229,6 +246,11 @@ export function DeliverAssetsTab({ rentout }: { rentout: RentoutDTO }) {
               ))}
             </ul>
             <FloatInput label="Delivered on" type="date" value={at} max={todayISO()} onChange={(e) => setAt(e.target.value)} />
+            {early ? (
+              <p className="rounded-lg bg-amber/15 px-3 py-2 text-xs text-[#8A5A0B]">
+                The rent starts {formatDDMMYYYY(rentout.rentFrom)}. Handing over now moves the rent start to {formatDDMMYYYY(at)}, so these items show as out from then. The price stays the same.
+              </p>
+            ) : null}
             <FloatTextarea label="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
             <PhotoInput files={photos} onChange={setPhotos} />
             {error ? <p className="text-sm text-coral">{error}</p> : null}

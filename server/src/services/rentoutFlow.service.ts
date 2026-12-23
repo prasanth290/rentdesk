@@ -1,4 +1,5 @@
 import { nextReceiptNo } from "./numbering.service.js";
+import { getAvailableQty } from "./availability.service.js";
 import { prisma, type Tx } from "../lib/prisma.js";
 import { HttpError } from "../lib/httpError.js";
 import { currentTenant } from "../lib/tenant.js";
@@ -10,6 +11,7 @@ import {
   splitSerials,
   todayISO,
   todayInKolkata,
+  formatDDMMYYYY,
   dueBackAt,
   type BookingStatus,
   type MovementKind,
@@ -151,9 +153,37 @@ export async function deliver(rentoutId: string, input: DeliverInput): Promise<R
       byName,
     });
   }
+  // Handing over before the rent starts: the rent now starts on the handover day, so the calendar and
+  // availability show the items as out. Only if they're free for the extra days. The price isn't changed.
+  const handoverDay = new Date(`${(input.at?.slice(0, 10) || todayISO())}T00:00:00.000Z`);
+  const early = r.lineItems.filter((li) => items.some((it) => it.lineItemId === li.id) && li.rentFrom > handoverDay);
+  for (const li of early) {
+    if (li.asset.noInventoryTracking) continue;
+    const free = await getAvailableQty(li.assetId, li.branchId, handoverDay, li.rentTo, li.id);
+    if (free < li.qty) {
+      throw new HttpError(
+        409,
+        `${li.asset.name} is booked on another order before ${formatDDMMYYYY(li.rentFrom)}, so it can't be handed over early on ${formatDDMMYYYY(handoverDay)}.`,
+      );
+    }
+  }
+  const moveOrderStart = r.rentFrom > handoverDay;
+
   await prisma.$transaction(async (tx) => {
     for (const d of data) await tx.rentoutMovement.create({ data: d });
     if (input.driverId !== undefined) await tx.rentout.update({ where: { id: rentoutId }, data: { driverId: input.driverId } });
+    for (const li of early) await tx.rentoutLineItem.update({ where: { id: li.id }, data: { rentFrom: handoverDay } });
+    if (moveOrderStart) {
+      await tx.rentout.update({ where: { id: rentoutId }, data: { rentFrom: handoverDay, rentFromTime: null } });
+      await tx.auditLog.create({
+        data: {
+          action: "early_handover",
+          rentoutId,
+          beforeJson: JSON.stringify({ rentFrom: r.rentFrom, rentFromTime: r.rentFromTime }),
+          afterJson: JSON.stringify({ rentFrom: handoverDay, lines: early.map((l) => l.id) }),
+        },
+      });
+    }
   });
   await syncStatus(rentoutId);
   return listMovements(rentoutId);
