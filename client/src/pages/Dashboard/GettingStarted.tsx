@@ -20,6 +20,7 @@ export function GettingStarted() {
   });
   const [confirmHide, setConfirmHide] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [expanded, setExpanded] = useState(false);
 
   if (!allowed || !q.data || q.data.hidden) return null;
   const steps = q.data.steps;
@@ -37,6 +38,32 @@ export function GettingStarted() {
     }
   }
 
+  const nextStep = next ? ONBOARDING_STEPS[next] : undefined;
+  if (done * 2 >= steps.length && !expanded) {
+    return (
+      <section className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-line bg-surface px-4 py-2.5 text-sm" aria-label="Getting started">
+        <span className="font-semibold text-ink">Setup</span>
+        <span className="h-1.5 w-24 overflow-hidden rounded-full bg-background" aria-hidden>
+          <span className="block h-full rounded-full bg-primary" style={{ width: `${(done / steps.length) * 100}%` }} />
+        </span>
+        <span className="text-muted">
+          {done} of {steps.length} done
+        </span>
+        {nextStep ? (
+          <span className="flex items-center gap-2 text-muted">
+            Next: <span className="font-medium text-ink">{nextStep.title}</span>
+            <Link to={nextStep.to} className="rounded-md bg-primary px-2.5 py-1 text-xs font-semibold text-white hover:bg-primary-dark">
+              {nextStep.cta}
+            </Link>
+          </span>
+        ) : null}
+        <button type="button" onClick={() => setExpanded(true)} className="ml-auto text-xs font-semibold text-primary hover:underline">
+          Show steps
+        </button>
+      </section>
+    );
+  }
+
   return (
     <section className="rounded-xl border border-line bg-surface p-5" aria-label="Getting started">
       <div className="flex flex-wrap items-start gap-3">
@@ -46,6 +73,11 @@ export function GettingStarted() {
             {done} of {steps.length} done. Finish these to start renting with confidence.
           </p>
         </div>
+        {expanded ? (
+          <button type="button" onClick={() => setExpanded(false)} className="text-xs font-semibold text-primary hover:underline">
+            Show less
+          </button>
+        ) : null}
         {!confirmHide ? (
           <button type="button" onClick={() => setConfirmHide(true)} className="text-xs font-semibold text-muted hover:text-ink">
             Hide

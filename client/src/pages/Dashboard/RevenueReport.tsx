@@ -38,7 +38,7 @@ export function RevenueReport({ branchId: globalBranchId }: { branchId?: number 
   const period = usePeriod("all");
   const [status, setStatus] = useState("all_others");
   const [branch, setBranch] = useState("");
-  const [kind, setKind] = useState<ChartKind>("line");
+  const [kind, setKind] = useState<ChartKind>("bar");
   const { data: branches = [] } = useBranches();
 
   const branchId = branch ? Number(branch) : globalBranchId;

@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import clsx from "clsx";
 import { BOOKING_STATUSES, STATUS_COLORS, formatDDMMYYYY, type BookingStatus, type RentoutListRowDTO, formatDateTime } from "@aeoncare/shared";
 import { Header } from "../../components/layout/Header.js";
@@ -10,12 +10,13 @@ import { useRentouts } from "../../hooks/useRentouts.js";
 import { ORDER_COLUMNS, RentoutTable, useOrderColumns } from "./RentoutTable.js";
 
 type OrderType = "rentout" | "quotation";
-type DayWindow = "" | "today" | "tomorrow" | "week" | "overdue";
+type DayWindow = "" | "today" | "tomorrow" | "week" | "overdue" | "bytoday";
 
 const WINDOW_LABEL: Record<Exclude<DayWindow, "">, string> = {
   today: "Today",
   tomorrow: "Tomorrow",
   week: "Next 7 days",
+  bytoday: "By today",
   overdue: "Overdue",
 };
 
@@ -38,6 +39,8 @@ function inWindow(isoDate: string, w: DayWindow): boolean {
       return day >= dayStr(0) && day <= dayStr(6);
     case "overdue":
       return day < dayStr(0);
+    case "bytoday":
+      return day <= dayStr(0);
   }
 }
 
@@ -89,8 +92,10 @@ function exportCsv(rows: RentoutListRowDTO[], type: OrderType) {
 function OrdersListInner({ type }: { type: OrderType }) {
   const { selectedBranchId } = useBranch();
   const { statuses, q, searchOnAssets, setStatuses, toggleStatus, setQ, setSearchOnAssets } = useRentoutsFilter();
-  const [delivery, setDelivery] = useState<DayWindow>("");
-  const [ret, setRet] = useState<DayWindow>("");
+  const [params] = useSearchParams();
+  const fromLink = (v: string | null, allowed: DayWindow[]) => (allowed.includes(v as DayWindow) ? (v as DayWindow) : "");
+  const [delivery, setDelivery] = useState<DayWindow>(() => fromLink(params.get("delivery"), ["today", "tomorrow", "week", "bytoday"]));
+  const [ret, setRet] = useState<DayWindow>(() => fromLink(params.get("return"), ["today", "tomorrow", "week", "overdue"]));
   const columns = useOrderColumns();
 
   const { data = [], isLoading } = useRentouts({

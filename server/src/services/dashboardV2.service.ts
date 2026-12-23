@@ -1,8 +1,11 @@
 import { prisma } from "../lib/prisma.js";
 import { addDays, fromCents, todayInKolkata } from "@aeoncare/shared";
 import type {
+  BookingStatus,
   CountSliceDTO,
   DashboardOverviewDTO,
+  DashboardTodayDTO,
+  TodayOrderDTO,
   ExpenseSummaryDTO,
   RentoutBreakdownDTO,
   RentoutGroupBy,
@@ -98,6 +101,61 @@ export async function getOverview(branchId: number | undefined, period: RevenueP
     revenue: { period, amount: fromCents(payments.reduce((s, p) => s + signedRent(p), 0)) },
     stock: { available: fleet.available, total: stockTotal._sum.quantity ?? 0 },
     assets,
+  };
+}
+
+/* ---------- Today panel: what needs doing now ---------- */
+
+const OUT: BookingStatus[] = ["Delivered", "Partially delivered", "Ongoing", "Overdue"];
+const TO_HAND_OVER: BookingStatus[] = ["Upcoming", "Postponed", "Partially delivered"];
+const TODAY_LIMIT = 5;
+
+export async function getToday(branchId: number | undefined): Promise<DashboardTodayDTO> {
+  const branchWhere = branchId ? { branchId } : {};
+  const today = todayInKolkata();
+  const tomorrow = addDays(today, 1);
+  const select = { id: true, status: true, rentFrom: true, rentFromTime: true, rentTo: true, rentToTime: true, customer: { select: { name: true } } } as const;
+  type Row = { id: string; status: string; rentFrom: Date; rentFromTime: string | null; rentTo: Date; rentToTime: string | null; customer: { name: string } | null };
+  const toItem = (r: Row, which: "from" | "to"): TodayOrderDTO => ({
+    id: r.id,
+    customerName: r.customer?.name ?? "—",
+    day: dayKey(which === "from" ? r.rentFrom : r.rentTo),
+    time: which === "from" ? r.rentFromTime : r.rentToTime,
+    status: r.status as BookingStatus,
+  });
+
+  const handoverWhere = { ...branchWhere, type: "rentout", status: { in: TO_HAND_OVER }, rentFrom: { lt: tomorrow } };
+  const returnsWhere = { ...branchWhere, type: "rentout", status: { in: OUT }, rentTo: { gte: today, lt: tomorrow } };
+  const overdueWhere = { ...branchWhere, type: "rentout", status: { in: OUT }, rentTo: { lt: today } };
+
+  const [handover, handoverCount, returns, returnsCount, overdue, overdueCount, billed] = await Promise.all([
+    prisma.rentout.findMany({ where: handoverWhere, select, orderBy: [{ rentFrom: "asc" }, { rentFromTime: "asc" }], take: TODAY_LIMIT }),
+    prisma.rentout.count({ where: handoverWhere }),
+    prisma.rentout.findMany({ where: returnsWhere, select, orderBy: [{ rentToTime: "asc" }], take: TODAY_LIMIT }),
+    prisma.rentout.count({ where: returnsWhere }),
+    prisma.rentout.findMany({ where: overdueWhere, select, orderBy: { rentTo: "asc" }, take: TODAY_LIMIT }),
+    prisma.rentout.count({ where: overdueWhere }),
+    // Money still owed on orders that have gone out or finished.
+    prisma.rentout.findMany({
+      where: { ...branchWhere, type: "rentout", status: { in: [...OUT, "Completed"] } },
+      select: { ...select, pricing: { select: { grandTotalCents: true } }, payments: { select: { amountCents: true, paymentPurpose: true } } },
+    }),
+  ]);
+
+  const owing = billed
+    .map((r) => ({ r, balance: (r.pricing?.grandTotalCents ?? 0) - r.payments.reduce((s, p) => s + signedRent(p), 0) }))
+    .filter((x) => x.balance > 0)
+    .sort((a, b) => b.balance - a.balance);
+
+  return {
+    handover: { count: handoverCount, items: handover.map((r) => ({ ...toItem(r, "from"), late: r.rentFrom < today })) },
+    returns: { count: returnsCount, items: returns.map((r) => toItem(r, "to")) },
+    overdue: { count: overdueCount, items: overdue.map((r) => toItem(r, "to")) },
+    balances: {
+      count: owing.length,
+      totalCents: owing.reduce((s, x) => s + x.balance, 0),
+      items: owing.slice(0, TODAY_LIMIT).map((x) => ({ ...toItem(x.r, "to"), balanceCents: x.balance })),
+    },
   };
 }
 

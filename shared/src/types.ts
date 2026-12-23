@@ -651,6 +651,33 @@ export interface DashboardOverviewDTO {
   assets: number;
 }
 
+/** One order on the dashboard's Today panel. */
+export interface TodayOrderDTO {
+  id: string;
+  customerName: string;
+  /** The day that matters for this list (hand-over day, due-back day). YYYY-MM-DD. */
+  day: string;
+  time: string | null;
+  status: BookingStatus;
+  /** Balance still to collect, for the balances list. */
+  balanceCents?: number;
+  /** Hand-over day already passed. */
+  late?: boolean;
+}
+
+export interface TodayListDTO {
+  count: number;
+  items: TodayOrderDTO[];
+}
+
+/** Dashboard "Today": what needs doing now. */
+export interface DashboardTodayDTO {
+  handover: TodayListDTO;
+  returns: TodayListDTO;
+  overdue: TodayListDTO;
+  balances: TodayListDTO & { totalCents: number };
+}
+
 export interface RentRevenuePointDTO {
   date: string;
   revenue: number;

@@ -6,6 +6,7 @@ import {
   getOverview,
   getRentoutBreakdown,
   getRentRevenue,
+  getToday,
   getTransferReport,
   type DateRange,
 } from "../services/dashboardV2.service.js";
@@ -59,3 +60,5 @@ export const expenses = handle((req) => {
     .filter((n) => Number.isInteger(n) && n > 0);
   return getExpenseSummary({ ...range(req), categoryIds: ids });
 });
+
+export const today = handle((req) => getToday(num(req, "branchId")));

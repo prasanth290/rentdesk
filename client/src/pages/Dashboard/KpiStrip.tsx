@@ -43,28 +43,14 @@ export function KpiStrip({ branchId }: { branchId?: number }) {
   const dash = "—";
 
   return (
-    <div className="grid grid-cols-2 divide-line overflow-hidden rounded-xl border border-line bg-surface md:grid-cols-3 md:divide-x xl:grid-cols-[1.6fr_1fr_1fr_1.4fr_1fr_1fr]">
+    <div className="grid grid-cols-2 divide-line overflow-hidden rounded-xl border border-line bg-surface md:grid-cols-3 md:divide-x xl:grid-cols-[1fr_1fr_1fr_1.4fr_1fr_1fr]">
       <Cell
         to="/rentouts"
         title="Rentout"
         icon={<Svg className="text-sage"><circle cx="9" cy="20" r="1.3" /><circle cx="17" cy="20" r="1.3" /><path d="M3 4h2l2.4 11h10.2L20 8H7" /></Svg>}
-        aside={<span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">Today</span>}
       >
-        <div className="flex items-center gap-4">
-          <Big>{data?.rentouts.total ?? dash}</Big>
-          <div className="ml-auto flex flex-col gap-0.5 border-l border-line pl-3 text-xs text-slate-600">
-            <span className="flex items-center gap-1.5">
-              <Svg className="text-coral"><rect x="2" y="7" width="12" height="9" rx="1" /><path d="M14 10h4l3 3v3h-7" /></Svg>
-              Delivery
-              <span className="num ml-auto min-w-[24px] rounded bg-slate-100 px-1.5 text-center font-semibold text-ink">{data?.rentouts.deliveryToday ?? 0}</span>
-            </span>
-            <span className="flex items-center gap-1.5">
-              <Svg className="text-primary"><path d="M9 14 4 9l5-5" /><path d="M4 9h10a6 6 0 0 1 0 12h-3" /></Svg>
-              Receive
-              <span className="num ml-auto min-w-[24px] rounded bg-slate-100 px-1.5 text-center font-semibold text-ink">{data?.rentouts.receiveToday ?? 0}</span>
-            </span>
-          </div>
-        </div>
+        {/* Today's hand-overs and returns are in the Today panel above. */}
+        <Big>{data?.rentouts.total ?? dash}</Big>
       </Cell>
 
       <Cell

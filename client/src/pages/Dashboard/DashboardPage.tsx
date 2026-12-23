@@ -7,6 +7,7 @@ import { TransferReport } from "./TransferReport.js";
 import { ExpensesCard } from "./ExpensesCard.js";
 import { CreditReportCard } from "./CreditReportCard.js";
 import { GettingStarted } from "./GettingStarted.js";
+import { TodayPanel } from "./TodayPanel.js";
 
 export function DashboardPage() {
   const { selectedBranchId } = useBranch();
@@ -15,6 +16,7 @@ export function DashboardPage() {
     <>
       <Header title="Dashboard" subtitle="Rentals, revenue, stock and spending at a glance" />
       <div className="flex flex-col gap-3 p-3">
+        <TodayPanel branchId={selectedBranchId} />
         <GettingStarted />
         <KpiStrip branchId={selectedBranchId} />
         <RevenueReport branchId={selectedBranchId} />
