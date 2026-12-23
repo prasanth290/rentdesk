@@ -1,11 +1,16 @@
 import clsx from "clsx";
 import type { ReactNode } from "react";
 
-const TONES = {
-  violet: "bg-[#F1E8FB] text-[#7D3C98] hover:bg-[#E6D5F7]",
-  red: "bg-[#FDE8EA] text-[#C0392B] hover:bg-[#FAD4D8]",
+/** Row actions share one look: neutral for edit / view / print, soft red only for delete. */
+export const ACTION_TONES = {
+  neutral: "bg-slate-100 text-slate-600 hover:bg-primary-soft hover:text-primary",
+  red: "bg-[#FDF1EF] text-[#B4443A] hover:bg-[#FBE1DD]",
   blue: "bg-primary-soft text-primary hover:bg-[#D5E0EF]",
 };
+const TONES = { ...ACTION_TONES, violet: ACTION_TONES.neutral };
+/** Class for a Link styled like an ActionButton (e.g. an Edit link in a table row). */
+export const actionLinkClass = (tone: keyof typeof ACTION_TONES = "neutral") =>
+  clsx("inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors", ACTION_TONES[tone]);
 
 /** Small square tinted icon button used in table action columns. */
 export function ActionButton({ title, tone, disabled, onClick, children }: { title: string; tone: keyof typeof TONES; disabled?: boolean; onClick: () => void; children: ReactNode }) {

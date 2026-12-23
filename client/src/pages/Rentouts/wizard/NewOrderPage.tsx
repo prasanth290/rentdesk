@@ -142,7 +142,7 @@ export function NewOrderPage({ type }: { type: OrderType }) {
             <path d="M19 12H5M11 18l-6-6 6-6" />
           </svg>
         </button>
-        <h1 className="text-lg font-bold text-ink">{orderId ? `${orderId} · New ${noun}` : `New ${noun}`}</h1>
+        <h1 className="text-xl font-semibold tracking-tight text-ink">{orderId ? `${orderId} · New ${noun}` : `New ${noun}`}</h1>
         <span className="ml-auto flex items-center gap-1.5 rounded-lg bg-slate-200/70 px-2.5 py-1 text-xs font-semibold text-primary">
           ⏱ Rental duration: {durationLabel(draft)}
         </span>

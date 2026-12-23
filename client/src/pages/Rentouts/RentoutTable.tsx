@@ -18,6 +18,9 @@ interface Column {
 }
 
 const money = (c: number) => formatCentsINR(c);
+/** A money cell: zero in light grey so real amounts stand out. */
+const cellMoney = (c: number, bold = false, extra = "") =>
+  c === 0 ? <span className="num text-slate-400">{money(0)}</span> : bold ? <b className={`num ${extra}`}>{money(c)}</b> : <span className={`num ${extra}`}>{money(c)}</span>;
 const sum = (rows: Row[], f: (r: Row) => number) => rows.reduce((s, r) => s + f(r), 0);
 
 export const ORDER_COLUMNS: Column[] = [
@@ -67,7 +70,7 @@ export const ORDER_COLUMNS: Column[] = [
     label: "Grand total",
     align: "right",
     defaultOn: true,
-    cell: (r) => <b className="num">{money(r.grandTotalCents)}</b>,
+    cell: (r) => cellMoney(r.grandTotalCents, true),
     total: (rows) => money(sum(rows, (r) => r.grandTotalCents)),
   },
   {
@@ -75,7 +78,7 @@ export const ORDER_COLUMNS: Column[] = [
     label: "Rent paid",
     align: "right",
     defaultOn: true,
-    cell: (r) => <span className="num">{money(r.paidCents)}</span>,
+    cell: (r) => cellMoney(r.paidCents),
     total: (rows) => money(sum(rows, (r) => r.paidCents)),
   },
   {
@@ -83,7 +86,7 @@ export const ORDER_COLUMNS: Column[] = [
     label: "Balance / Refund",
     align: "right",
     defaultOn: true,
-    cell: (r) => <b className={`num ${r.rentBalanceOrRefundCents < 0 ? "text-coral" : ""}`}>{money(r.rentBalanceOrRefundCents)}</b>,
+    cell: (r) => cellMoney(r.rentBalanceOrRefundCents, true, r.rentBalanceOrRefundCents < 0 ? "text-coral" : ""),
     total: (rows) => money(sum(rows, (r) => r.rentBalanceOrRefundCents)),
   },
   { key: "status", label: "Status", defaultOn: true, cell: (r) => <StatusPill status={r.status} /> },
@@ -96,7 +99,7 @@ export const ORDER_COLUMNS: Column[] = [
     label: "Shipping",
     align: "right",
     defaultOn: false,
-    cell: (r) => <span className="num">{money(r.shippingAmountCents)}</span>,
+    cell: (r) => cellMoney(r.shippingAmountCents),
     total: (rows) => money(sum(rows, (r) => r.shippingAmountCents)),
   },
   {
@@ -104,7 +107,7 @@ export const ORDER_COLUMNS: Column[] = [
     label: "Labour",
     align: "right",
     defaultOn: false,
-    cell: (r) => <span className="num">{money(r.labourChargesCents)}</span>,
+    cell: (r) => cellMoney(r.labourChargesCents),
     total: (rows) => money(sum(rows, (r) => r.labourChargesCents)),
   },
   {
@@ -112,7 +115,7 @@ export const ORDER_COLUMNS: Column[] = [
     label: "Deposit",
     align: "right",
     defaultOn: false,
-    cell: (r) => <span className="num">{money(r.depositTotalCents)}</span>,
+    cell: (r) => cellMoney(r.depositTotalCents),
     total: (rows) => money(sum(rows, (r) => r.depositTotalCents)),
   },
 ];

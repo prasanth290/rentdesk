@@ -4,7 +4,7 @@ import clsx from "clsx";
 import type { AssetDTO } from "@aeoncare/shared";
 import { formatCentsINR, formatDDMMYYYY } from "@aeoncare/shared";
 import { TableCard, usePagination } from "../../components/table/TableCard.js";
-import { ActionButton, DeleteIcon, EditIcon } from "../../components/table/RowActions.js";
+import { ActionButton, DeleteIcon, EditIcon, actionLinkClass } from "../../components/table/RowActions.js";
 import { AvailabilityBadge } from "./AvailabilityBadge.js";
 
 export function priceFor(asset: AssetDTO, method: string): number | undefined {
@@ -22,7 +22,7 @@ const th = "whitespace-nowrap border-b border-line bg-tablehead px-3 py-3";
 const td = "whitespace-nowrap border-b border-line px-3 py-2";
 
 function Price({ cents }: { cents: number | undefined }) {
-  return cents ? <span className="font-bold text-ink">{formatCentsINR(cents)}</span> : <span className="text-slate-400">{formatCentsINR(0)}</span>;
+  return cents ? <span className="font-bold text-ink">{formatCentsINR(cents)}</span> : <span className="text-slate-300">—</span>;
 }
 
 export function AssetTable({
@@ -59,6 +59,10 @@ export function AssetTable({
     return [...assets].sort((a, b) => (val(a) < val(b) ? -sort.dir : val(a) > val(b) ? sort.dir : 0));
   }, [assets, sort]);
   const pg = usePagination(sorted);
+  // Only the price columns some asset actually uses (most businesses price by the day only).
+  const METHOD_LABEL = { Day: "Day price", Hour: "Hour price", Month: "Month price", Flat: "Flat rate" } as const;
+  const usedMethods = (["Day", "Hour", "Month", "Flat"] as const).filter((m) => assets.some((a) => priceFor(a, m)));
+  const methodCols = usedMethods.length ? usedMethods : (["Day"] as const);
 
   const allOnPage = pg.pageItems.length > 0 && pg.pageItems.every((a) => selected.has(a.id));
   function toggle(id: number) {
@@ -93,7 +97,7 @@ export function AssetTable({
 
   return (
     <TableCard pagination={pg} hasTotals>
-      <table className="w-full min-w-[1180px] border-separate border-spacing-0 text-sm">
+      <table className="w-full min-w-[900px] border-separate border-spacing-0 text-sm">
         <thead>
           <tr className="text-left text-xs font-semibold text-slate-600">
             <th className={`${th} w-10`}>
@@ -106,18 +110,11 @@ export function AssetTable({
               Purchase price
             </Head>
             <Head k="purchaseDate">Purchase date</Head>
-            <Head k="Day" right>
-              Day price
-            </Head>
-            <Head k="Hour" right>
-              Hour price
-            </Head>
-            <Head k="Month" right>
-              Month price
-            </Head>
-            <Head k="Flat" right>
-              Flat rate
-            </Head>
+            {methodCols.map((m) => (
+              <Head key={m} k={m} right>
+                {METHOD_LABEL[m]}
+              </Head>
+            ))}
             <Head k="available">Available</Head>
             {showRevenue ? (
               <Head k="revenue" right>
@@ -154,7 +151,7 @@ export function AssetTable({
               <td className={`${td} text-center text-slate-700`}>{asset.calculationMethods.map((m) => m.method).join(", ") || "—"}</td>
               <td className={`${td} num text-right`}>{asset.purchasePriceCents ? <span className="font-bold text-ink">{formatCentsINR(asset.purchasePriceCents)}</span> : ""}</td>
               <td className={`${td} num text-slate-700`}>{asset.purchaseDate ? formatDDMMYYYY(asset.purchaseDate) : ""}</td>
-              {(["Day", "Hour", "Month", "Flat"] as const).map((m) => (
+              {methodCols.map((m) => (
                 <td key={m} className={`${td} num text-right`}>
                   {asset.calculationMethods.length ? <Price cents={priceFor(asset, m)} /> : null}
                 </td>
@@ -170,7 +167,7 @@ export function AssetTable({
               ) : null}
               <td className={`${td} sticky right-0 bg-surface shadow-[-8px_0_8px_-8px_rgba(15,23,42,0.18)] group-hover:bg-slate-50`}>
                 <div className="flex justify-center gap-1.5">
-                  <Link to={`/assets/${asset.id}/edit`} title="Edit asset" aria-label={`Edit ${asset.name}`} className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#F1E8FB] text-[#7D3C98] hover:bg-[#E6D5F7]">
+                  <Link to={`/assets/${asset.id}/edit`} title="Edit asset" aria-label={`Edit ${asset.name}`} className={actionLinkClass()}>
                     <EditIcon />
                   </Link>
                   <ActionButton title={`Delete ${asset.name}`} tone="red" onClick={() => onDelete(asset)}>
@@ -187,8 +184,8 @@ export function AssetTable({
               <td colSpan={4} className="border-t border-line bg-tablehead px-3 py-2.5">
                 Page total
               </td>
-              <td className="num border-t border-line bg-tablehead px-3 py-2.5 text-right">{formatCentsINR(totals.purchase)}</td>
-              <td colSpan={5} className="border-t border-line bg-tablehead" />
+              <td className="num border-t border-line bg-tablehead px-3 py-2.5 text-right">{totals.purchase ? formatCentsINR(totals.purchase) : "—"}</td>
+              <td colSpan={1 + methodCols.length} className="border-t border-line bg-tablehead" />
               <td className="num border-t border-line bg-tablehead px-3 py-2.5">
                 {totals.available} of {totals.total}
               </td>

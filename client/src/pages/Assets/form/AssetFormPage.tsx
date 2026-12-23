@@ -192,7 +192,7 @@ function AssetForm({ initial, onSaved }: { initial: AssetDraft; onSaved: (create
 
   return (
     <>
-      <div className="mx-3 mt-3 flex items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3">
+      <div className="mx-3 mt-3 flex items-center gap-3 px-1 pt-1">
         <button type="button" onClick={() => leave("/assets")} aria-label="Back to assets" className="rounded-md p-1 text-ink hover:bg-background">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
             <path d="M19 12H5M12 19l-7-7 7-7" />
@@ -201,7 +201,7 @@ function AssetForm({ initial, onSaved }: { initial: AssetDraft; onSaved: (create
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-primary">
           <path d="m21 8-9-5-9 5 9 5 9-5ZM3 8v8l9 5 9-5V8M12 13v8" />
         </svg>
-        <h1 className="text-lg font-bold text-ink">{isEdit ? `Edit asset · ${initial.name}` : "Create Asset"}</h1>
+        <h1 className="text-xl font-semibold tracking-tight text-ink">{isEdit ? `Edit asset · ${initial.name}` : "Create Asset"}</h1>
       </div>
 
       <div className="mx-3 mt-3 rounded-xl border border-line bg-surface p-4 pt-5">

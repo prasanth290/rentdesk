@@ -85,7 +85,7 @@ function Row({ kind, item, onDelete }: { kind: LookupKind; item: LookupItemDTO; 
       <td className="num px-4 py-2.5 text-right text-slate-600">{item.usage}</td>
       <td className="px-4 py-2.5">
         <div className="flex justify-end gap-1.5">
-          <ActionButton title={`Rename ${item.name}`} tone="violet" onClick={() => setEditing(true)}>
+          <ActionButton title={`Rename ${item.name}`} tone="neutral" onClick={() => setEditing(true)}>
             <EditIcon />
           </ActionButton>
           <ActionButton title={item.usage ? `In use by ${item.usage} records — can't delete` : `Delete ${item.name}`} tone="red" disabled={item.usage > 0} onClick={onDelete}>

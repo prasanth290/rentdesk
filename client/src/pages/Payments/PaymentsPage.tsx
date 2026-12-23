@@ -233,14 +233,14 @@ export function PaymentsPage() {
                     <td className={`${td} text-center text-slate-700`}>{MODE_LABEL[p.paymentMode] ?? p.paymentMode}</td>
                     <td className={td}>
                       <div className="flex items-center justify-center gap-1.5">
-                        <ActionButton title="Receipt (print / PDF)" tone="red" onClick={() => window.open(`/payments/${p.id}/receipt`, "_blank")}>
+                        <ActionButton title="Receipt (print / PDF)" tone="neutral" onClick={() => window.open(`/payments/${p.id}/receipt`, "_blank")}>
                           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
                             <path d="M6 3h9l3 3v15H6Z" />
                             <path d="M9 13h6M9 17h4" />
                           </svg>
                         </ActionButton>
                         {canModify ? (<>
-                        <ActionButton title={locked ? lockReason(p) : "Edit payment"} tone="violet" disabled={locked} onClick={() => setEditing(p)}>
+                        <ActionButton title={locked ? lockReason(p) : "Edit payment"} tone="neutral" disabled={locked} onClick={() => setEditing(p)}>
                           <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
                             <path d="M3 17.25V21h3.75L17.8 9.94l-3.75-3.75L3 17.25Zm17.7-10.2a1 1 0 0 0 0-1.42l-2.33-2.33a1 1 0 0 0-1.42 0l-1.83 1.83 3.75 3.75 1.83-1.83Z" />
                           </svg>

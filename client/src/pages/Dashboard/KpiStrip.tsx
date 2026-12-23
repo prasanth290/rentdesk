@@ -82,9 +82,9 @@ export function KpiStrip({ branchId }: { branchId?: number }) {
       <Cell
         to="/payments"
         title="Revenue"
-        icon={<Svg className="text-[#8E44AD]"><path d="M7 4h11M7 9h11M7 4c4 0 6 1.5 6 5s-3 5-6 5l7 6" /></Svg>}
+        icon={<Svg className="text-primary"><path d="M7 4h11M7 9h11M7 4c4 0 6 1.5 6 5s-3 5-6 5l7 6" /></Svg>}
         aside={
-          <label className="relative inline-flex items-center gap-0.5 rounded-md bg-[#F3E8FB] px-2 py-0.5 text-[11px] font-semibold text-[#7D3C98]">
+          <label className="relative inline-flex items-center gap-0.5 rounded-md bg-primary-soft px-2 py-0.5 text-[11px] font-semibold text-primary">
             {PERIOD_LABEL[period]}
             <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6"><path d="m6 9 6 6 6-6" /></svg>
             <select

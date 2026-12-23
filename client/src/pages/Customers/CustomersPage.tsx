@@ -4,7 +4,7 @@ import { useState } from "react";
 import { whatsappNumber, type CustomerDTO } from "@aeoncare/shared";
 import { Header } from "../../components/layout/Header.js";
 import { FloatInput, FloatSelect } from "../../components/form/Float.js";
-import { ActionButton, DeleteIcon, EditIcon } from "../../components/table/RowActions.js";
+import { ActionButton, DeleteIcon, EditIcon, actionLinkClass } from "../../components/table/RowActions.js";
 import { ConfirmDialog } from "../../components/ConfirmDialog.js";
 import { useCustomers, useDeleteCustomer } from "../../hooks/useCustomers.js";
 
@@ -94,7 +94,7 @@ export function CustomersPage() {
                   <td className="border-b border-line px-3 py-2.5">{c.isActive ? <span className="text-sage">Yes</span> : <span className="text-coral">No</span>}</td>
                   <td className="border-b border-line px-3 py-2.5">
                     <div className="flex gap-1.5">
-                      <Link to={`/customers/${c.id}/edit`} title="Edit customer" aria-label={`Edit ${c.name}`} className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#F1E8FB] text-[#7D3C98] hover:bg-[#E6D5F7]">
+                      <Link to={`/customers/${c.id}/edit`} title="Edit customer" aria-label={`Edit ${c.name}`} className={actionLinkClass()}>
                         <EditIcon />
                       </Link>
                       <ActionButton title={`Delete ${c.name}`} tone="red" onClick={() => setDeleting(c)}>
