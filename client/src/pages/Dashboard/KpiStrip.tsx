@@ -12,6 +12,26 @@ const PERIOD_LABEL: Record<RevenuePeriod, string> = {
   all: "All time",
 };
 
+const BEFORE_LABEL: Record<RevenuePeriod, string> = {
+  today: "yesterday",
+  week: "same days last week",
+  month: "same days last month",
+  year: "same days last year",
+  all: "",
+};
+
+/** "▲ 12% vs same days last month (₹8,400)": this period so far against the same stretch before it. */
+function RevenueTrend({ now, before, period }: { now: number; before: number; period: RevenuePeriod }) {
+  const pct = before > 0 ? Math.round(((now - before) / before) * 100) : null;
+  const up = now >= before;
+  return (
+    <p className="mt-0.5 text-[11px] text-muted" title={`${PERIOD_LABEL[period]} so far against the ${BEFORE_LABEL[period]}`}>
+      {pct !== null ? <span className={up ? "font-semibold text-sage" : "font-semibold text-coral"}>{up ? "▲" : "▼"} {Math.abs(pct)}%</span> : null}{" "}
+      vs {BEFORE_LABEL[period]} <span className="num">({rupees(before)})</span>
+    </p>
+  );
+}
+
 function Svg({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <svg className={className} width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -89,6 +109,7 @@ export function KpiStrip({ branchId }: { branchId?: number }) {
         }
       >
         <Big>{data ? rupees(data.revenue.amount) : dash}</Big>
+        {data?.revenue.previous !== undefined ? <RevenueTrend now={data.revenue.amount} before={data.revenue.previous} period={period} /> : null}
       </Cell>
 
       <Cell

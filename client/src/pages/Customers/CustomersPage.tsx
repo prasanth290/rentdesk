@@ -2,8 +2,9 @@ import { Link, useSearchParams } from "react-router-dom";
 import { TableCard, usePagination } from "../../components/table/TableCard.js";
 import { useState } from "react";
 import { whatsappNumber, type CustomerDTO } from "@aeoncare/shared";
+import { ChipGroup } from "../../components/ChipGroup.js";
 import { Header } from "../../components/layout/Header.js";
-import { FloatInput, FloatSelect } from "../../components/form/Float.js";
+import { FloatInput } from "../../components/form/Float.js";
 import { ActionButton, DeleteIcon, EditIcon, actionLinkClass } from "../../components/table/RowActions.js";
 import { ConfirmDialog } from "../../components/ConfirmDialog.js";
 import { useCustomers, useDeleteCustomer } from "../../hooks/useCustomers.js";
@@ -21,23 +22,30 @@ export function CustomersPage() {
 
   return (
     <>
-      <Header title="Customers" subtitle="Everyone the business rents to" />
+      <Header
+        title="Customers"
+        subtitle="Everyone the business rents to"
+        actions={
+          <>
+            <FloatInput label="Search name, mobile or email" type="search" className="w-full sm:w-72" value={q} onChange={(e) => setQ(e.target.value)} />
+            <Link to="/customers/new" className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-semibold text-white shadow-sm hover:bg-primary-dark">
+              <span className="text-base leading-none">+</span> Customer
+            </Link>
+          </>
+        }
+      />
 
-      <div className="mx-3 mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3">
-        <Link to="/customers/new" className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-primary-dark">
-          <span className="text-base leading-none">+</span> Customer
-        </Link>
-        <FloatInput label="Search name, mobile or email" type="search" className="w-full sm:w-80" value={q} onChange={(e) => setQ(e.target.value)} />
-        <FloatSelect
+      <div className="mx-3 mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface px-4 py-2.5">
+        <ChipGroup
           label="Show"
-          className="w-44"
-          value={isActive === undefined ? "all" : String(isActive)}
-          onChange={(e) => setIsActive(e.target.value === "all" ? undefined : e.target.value === "true")}
-        >
-          <option value="all">All customers</option>
-          <option value="true">Active only</option>
-          <option value="false">Inactive only</option>
-        </FloatSelect>
+          options={[
+            { key: "all", label: "All" },
+            { key: "true", label: "Active" },
+            { key: "false", label: "Inactive" },
+          ]}
+          value={isActive === undefined ? "all" : isActive ? "true" : "false"}
+          onChange={(k) => setIsActive(k === "all" ? undefined : k === "true")}
+        />
       </div>
 
       {deleteError ? <p className="mx-3 mt-3 rounded-lg bg-coral/10 px-3 py-2 text-sm text-coral">{deleteError}</p> : null}

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import clsx from "clsx";
 import { formatCentsINR, formatDDMMYYYY, type AssetDTO } from "@aeoncare/shared";
+import { ChipGroup } from "../../components/ChipGroup.js";
 import { Header } from "../../components/layout/Header.js";
 import { ConfirmDialog } from "../../components/ConfirmDialog.js";
 import { Dropdown, IconButton } from "../../components/Dropdown.js";
@@ -61,13 +62,30 @@ export function AssetsPage() {
 
   return (
     <>
-      <Header title="Assets" subtitle="Equipment catalog, pricing and stock" />
+      <Header
+        title="Assets"
+        subtitle="Equipment catalog, pricing and stock"
+        actions={
+          <>
+            <FloatInput label="Search name or barcode" type="search" className="w-full sm:w-64" value={search} onChange={(e) => setSearch(e.target.value)} />
+            <Link to="/assets/new" className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-semibold text-white shadow-sm hover:bg-primary-dark">
+              <span className="text-base leading-none">+</span> Asset
+            </Link>
+          </>
+        }
+      />
 
-      <div className="mx-3 mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3">
-        <Link to="/assets/new" className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-primary-dark">
-          <span className="text-base leading-none">+</span> Asset
-        </Link>
-        <FloatInput label="Search name or barcode" type="search" className="w-full sm:w-72" value={search} onChange={(e) => setSearch(e.target.value)} />
+      <div className="mx-3 mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface px-4 py-2.5">
+        <ChipGroup
+          label="Availability"
+          options={[
+            { key: "all", label: "All" },
+            { key: "available", label: "Available" },
+            { key: "full", label: "Fully booked" },
+          ]}
+          value={availability ?? "all"}
+          onChange={(k) => setAvailability(k === "all" ? undefined : k)}
+        />
         <Toggle checked={showRevenue} onChange={setShowRevenue}>
           Show total revenue
         </Toggle>
@@ -79,7 +97,6 @@ export function AssetsPage() {
         {filtered ? (
           <span className="flex items-center gap-2 text-xs">
             {categoryId !== undefined ? <span className="rounded-full bg-primary-soft px-2.5 py-1 font-semibold text-primary">{categories.find((c) => c.id === categoryId)?.name}</span> : null}
-            {availability ? <span className="rounded-full bg-primary-soft px-2.5 py-1 font-semibold text-primary">{availability === "available" ? "Available" : "Fully booked"}</span> : null}
             <button type="button" onClick={() => (setCategoryId(undefined), setAvailability(undefined))} className="font-semibold text-primary hover:underline">
               Clear
             </button>

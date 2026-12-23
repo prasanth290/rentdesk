@@ -5,7 +5,7 @@ import type { RecordType } from "@aeoncare/shared";
 import { Header } from "../../components/layout/Header.js";
 import { Dropdown, MenuItem } from "../../components/Dropdown.js";
 import { CalendarProvider, useCalendarStore } from "../../state/calendarStore.js";
-import { StatusFilterPanel } from "./StatusFilterPanel.js";
+import { QuickStatusChips, StatusFilterPanel } from "./StatusFilterPanel.js";
 import { CreateNewButton } from "./CreateNewButton.js";
 import { TimelineView } from "./TimelineView.js";
 import { AgendaView } from "./AgendaView.js";
@@ -83,6 +83,7 @@ function CalendarBody() {
             Status {filtersOpen ? "▴" : "▾"}
           </button>
         </div>
+        <QuickStatusChips />
         <div className={clsx(filtersOpen ? "block" : "hidden", "lg:block")}>
           <StatusFilterPanel />
         </div>

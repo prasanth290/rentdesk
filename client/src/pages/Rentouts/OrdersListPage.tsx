@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import clsx from "clsx";
 import { BOOKING_STATUSES, STATUS_COLORS, formatDDMMYYYY, type BookingStatus, type RentoutListRowDTO, formatDateTime } from "@aeoncare/shared";
+import { chipClass } from "../../components/ChipGroup.js";
 import { Header } from "../../components/layout/Header.js";
 import { Dropdown, IconButton, MenuItem } from "../../components/Dropdown.js";
 import { useBranch } from "../../state/branchStore.js";
@@ -65,6 +66,54 @@ function QuickButton({ icon, label, active }: { icon: ReactNode; label: string; 
   );
 }
 
+const OUT_NOW: BookingStatus[] = ["Delivered", "Partially delivered", "Ongoing", "Overdue"];
+const NOT_OWING: BookingStatus[] = ["Draft", "Cancelled", "Pending Cancel"];
+
+interface Chip {
+  key: string;
+  label: string;
+  statuses: readonly BookingStatus[];
+  delivery?: DayWindow;
+  ret?: DayWindow;
+  owing?: boolean;
+}
+
+/** One-tap views for the questions staff ask most. */
+const RENTOUT_CHIPS: Chip[] = [
+  { key: "all", label: "All", statuses: [] },
+  { key: "handover", label: "To hand over", statuses: ["Upcoming", "Postponed", "Partially delivered"], delivery: "bytoday" },
+  { key: "out", label: "Out now", statuses: OUT_NOW },
+  { key: "week", label: "Due back this week", statuses: OUT_NOW, ret: "week" },
+  { key: "overdue", label: "Overdue", statuses: OUT_NOW, ret: "overdue" },
+  { key: "owing", label: "Balance due", statuses: [], owing: true },
+  { key: "drafts", label: "Drafts", statuses: ["Draft"] },
+];
+const QUOTATION_CHIPS: Chip[] = [
+  { key: "all", label: "All", statuses: [] },
+  { key: "open", label: "Open", statuses: ["Upcoming", "Postponed"] },
+  { key: "converted", label: "Converted", statuses: ["Completed"] },
+  { key: "drafts", label: "Drafts", statuses: ["Draft"] },
+  { key: "cancelled", label: "Cancelled", statuses: ["Cancelled"] },
+];
+
+function QuickChips({ chips, activeKey, onPick }: { chips: Chip[]; activeKey?: string; onPick: (c: Chip) => void }) {
+  return (
+    <div className="flex w-full flex-wrap items-center gap-1.5">
+      {chips.map((c) => (
+        <button
+          key={c.key}
+          type="button"
+          aria-pressed={activeKey === c.key}
+          onClick={() => onPick(c)}
+          className={chipClass(activeKey === c.key)}
+        >
+          {c.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function exportCsv(rows: RentoutListRowDTO[], type: OrderType) {
   const header = ["Number", "Customer", "Mobile", "Rent from", "Rent to", "Transport type", "Assigned to", "Grand total", "Rent paid", "Balance / Refund", "Status"];
   const body = rows.map((r) => [
@@ -106,50 +155,72 @@ function OrdersListInner({ type }: { type: OrderType }) {
     searchOnAssets: type === "rentout" ? searchOnAssets : undefined,
   });
 
-  const rows = useMemo(() => data.filter((r) => inWindow(r.rentFrom, delivery) && inWindow(r.rentTo, ret)), [data, delivery, ret]);
+  const [owing, setOwing] = useState(false);
+  const rows = useMemo(
+    () => data.filter((r) => inWindow(r.rentFrom, delivery) && inWindow(r.rentTo, ret) && (!owing || (r.rentBalanceOrRefundCents > 0 && !NOT_OWING.includes(r.status)))),
+    [data, delivery, ret, owing],
+  );
+
+  const chips = type === "rentout" ? RENTOUT_CHIPS : QUOTATION_CHIPS;
+  const same = (a: readonly BookingStatus[]) => a.length === statuses.length && a.every((x) => statuses.includes(x));
+  const activeChip = chips.find((c) => same(c.statuses) && (c.delivery ?? "") === delivery && (c.ret ?? "") === ret && !!c.owing === owing)?.key;
+  const applyChip = (c: Chip) => {
+    setStatuses([...c.statuses]);
+    setDelivery(c.delivery ?? "");
+    setRet(c.ret ?? "");
+    setOwing(!!c.owing);
+  };
 
   const isRentout = type === "rentout";
   const title = isRentout ? "Rentouts" : "Quotations";
 
   return (
     <>
-      <Header title={title} subtitle={isRentout ? "Active and past equipment bookings" : "Quotes awaiting confirmation"} />
+      <Header
+        title={title}
+        subtitle={isRentout ? "Active and past equipment bookings" : "Quotes awaiting confirmation"}
+        actions={
+          <div className="flex flex-wrap items-start gap-2">
+            <div className="flex flex-col gap-0.5">
+              <div className="relative">
+                <input
+                  type="search"
+                  placeholder=" "
+                  value={q ?? ""}
+                  onChange={(e) => setQ(e.target.value || undefined)}
+                  className="peer h-10 w-56 rounded-lg border border-slate-300 bg-surface pl-3 pr-9 text-sm outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                />
+                <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 bg-surface px-1 text-sm text-muted transition-all peer-focus:-top-2 peer-focus:translate-y-0 peer-focus:text-[11px] peer-[:not(:placeholder-shown)]:-top-2 peer-[:not(:placeholder-shown)]:translate-y-0 peer-[:not(:placeholder-shown)]:text-[11px]">
+                  Search
+                </span>
+                <svg className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-500" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                  <circle cx="11" cy="11" r="7" />
+                  <path d="m20 20-3.5-3.5" />
+                </svg>
+              </div>
+              {isRentout ? (
+                <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-600">
+                  <span className={clsx("relative h-4 w-7 rounded-full transition-colors", searchOnAssets ? "bg-primary" : "bg-slate-300")}>
+                    <span className={clsx("absolute top-0.5 h-3 w-3 rounded-full bg-white shadow transition-all", searchOnAssets ? "left-3.5" : "left-0.5")} />
+                  </span>
+                  <input type="checkbox" className="sr-only" checked={searchOnAssets} onChange={(e) => setSearchOnAssets(e.target.checked)} />
+                  Search on assets also
+                </label>
+              ) : null}
+            </div>
+
+            <Link to={`/${type}s/new`} className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-semibold text-white shadow-sm hover:bg-primary-dark">
+              <span className="text-lg leading-none">+</span> {isRentout ? "Rentout" : "Quotation"}
+            </Link>
+          </div>
+        }
+      />
 
       <div className="mx-3 mt-3 flex flex-wrap items-start gap-3 rounded-xl border border-line bg-surface px-4 py-3">
-        <Link to={`/${type}s/new`} className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-semibold text-white shadow-sm hover:bg-primary-dark">
-          <span className="text-lg leading-none">+</span> {isRentout ? "Rentout" : "Quotation"}
-        </Link>
-
-        <div className="flex flex-col gap-1">
-          <div className="relative">
-            <input
-              type="search"
-              placeholder=" "
-              value={q ?? ""}
-              onChange={(e) => setQ(e.target.value || undefined)}
-              className="peer h-10 w-64 rounded-lg border border-slate-300 bg-surface pl-3 pr-9 text-sm outline-none focus:border-primary focus:ring-1 focus:ring-primary"
-            />
-            <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 bg-surface px-1 text-sm text-muted transition-all peer-focus:-top-2 peer-focus:translate-y-0 peer-focus:text-[11px] peer-[:not(:placeholder-shown)]:-top-2 peer-[:not(:placeholder-shown)]:translate-y-0 peer-[:not(:placeholder-shown)]:text-[11px]">
-              Search
-            </span>
-            <svg className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-500" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-              <circle cx="11" cy="11" r="7" />
-              <path d="m20 20-3.5-3.5" />
-            </svg>
-          </div>
-          {isRentout ? (
-            <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-600">
-              <span className={clsx("relative h-4 w-7 rounded-full transition-colors", searchOnAssets ? "bg-primary" : "bg-slate-300")}>
-                <span className={clsx("absolute top-0.5 h-3 w-3 rounded-full bg-white shadow transition-all", searchOnAssets ? "left-3.5" : "left-0.5")} />
-              </span>
-              <input type="checkbox" className="sr-only" checked={searchOnAssets} onChange={(e) => setSearchOnAssets(e.target.checked)} />
-              Search on assets also
-            </label>
-          ) : null}
-        </div>
+        <QuickChips chips={chips} activeKey={activeChip} onPick={applyChip} />
 
         <div className="flex flex-wrap items-center gap-2 pt-0.5">
-          <span className="text-sm font-semibold text-ink">Quick view:</span>
+          <span className="text-xs font-semibold text-muted">More filters</span>
 
           <Dropdown
             trigger={() => (
@@ -234,13 +305,14 @@ function OrdersListInner({ type }: { type: OrderType }) {
             </>
           ) : null}
 
-          {statuses.length || delivery || ret ? (
+          {statuses.length || delivery || ret || owing ? (
             <button
               type="button"
               onClick={() => {
                 setStatuses([]);
                 setDelivery("");
                 setRet("");
+                setOwing(false);
               }}
               className="text-xs font-semibold text-primary hover:underline"
             >

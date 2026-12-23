@@ -56,6 +56,30 @@ function revenuePeriodStart(period: RevenuePeriod): Date | undefined {
   }
 }
 
+/** The same stretch of the previous period, ending the same number of days in: [start, end). */
+function previousStretch(period: RevenuePeriod): [Date, Date] | undefined {
+  const today = todayInKolkata();
+  const y = today.getUTCFullYear();
+  const m = today.getUTCMonth();
+  const d = today.getUTCDate();
+  switch (period) {
+    case "today":
+      return [addDays(today, -1), today];
+    case "week": {
+      const start = addDays(today, -today.getUTCDay() - 7);
+      return [start, addDays(today, -6)];
+    }
+    case "month": {
+      const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+      return [new Date(Date.UTC(y, m - 1, 1)), new Date(Date.UTC(y, m - 1, Math.min(d, lastDay) + 1))];
+    }
+    case "year":
+      return [new Date(Date.UTC(y - 1, 0, 1)), new Date(Date.UTC(y - 1, m, d + 1))];
+    case "all":
+      return undefined;
+  }
+}
+
 /** Net rent collected: payments minus refunds (deposits are held money, not income). */
 function signedRent(p: { amountCents: number; paymentPurpose: string }) {
   if (p.paymentPurpose === "payment") return p.amountCents;
@@ -70,8 +94,9 @@ export async function getOverview(branchId: number | undefined, period: RevenueP
   const today = todayInKolkata();
   const tomorrow = addDays(today, 1);
   const periodStart = revenuePeriodStart(period);
+  const prev = previousStretch(period);
 
-  const [total, deliveryToday, receiveToday, quotations, customers, payments, fleet, stockTotal, assets] = await Promise.all([
+  const [total, deliveryToday, receiveToday, quotations, customers, payments, fleet, stockTotal, assets, prevPayments] = await Promise.all([
     prisma.rentout.count({ where: { ...branchWhere, type: "rentout" } }),
     prisma.rentout.count({
       where: { ...branchWhere, type: "rentout", rentFrom: { gte: today, lt: tomorrow }, status: { notIn: ["Cancelled", "Draft"] } },
@@ -92,13 +117,23 @@ export async function getOverview(branchId: number | undefined, period: RevenueP
     getFleetHealth(branchId),
     prisma.stock.aggregate({ where: { ...branchWhere, asset: { noInventoryTracking: false } }, _sum: { quantity: true } }),
     prisma.asset.count(),
+    prev
+      ? prisma.payment.findMany({
+          where: { paymentPurpose: { in: ["payment", "refund"] }, paymentDate: { gte: prev[0], lt: prev[1] }, rentout: { type: "rentout", ...branchWhere } },
+          select: { amountCents: true, paymentPurpose: true },
+        })
+      : Promise.resolve(null),
   ]);
 
   return {
     rentouts: { total, deliveryToday, receiveToday },
     quotations,
     customers,
-    revenue: { period, amount: fromCents(payments.reduce((s, p) => s + signedRent(p), 0)) },
+    revenue: {
+      period,
+      amount: fromCents(payments.reduce((s, p) => s + signedRent(p), 0)),
+      ...(prevPayments ? { previous: fromCents(prevPayments.reduce((s, p) => s + signedRent(p), 0)) } : {}),
+    },
     stock: { available: fleet.available, total: stockTotal._sum.quantity ?? 0 },
     assets,
   };

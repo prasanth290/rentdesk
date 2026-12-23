@@ -646,7 +646,8 @@ export interface DashboardOverviewDTO {
   rentouts: { total: number; deliveryToday: number; receiveToday: number };
   quotations: number;
   customers: number;
-  revenue: { period: RevenuePeriod; amount: number };
+  /** previous: the same stretch of the period before (e.g. 1–23 Nov against 1–23 Dec); absent for "all". */
+  revenue: { period: RevenuePeriod; amount: number; previous?: number };
   stock: { available: number; total: number };
   assets: number;
 }

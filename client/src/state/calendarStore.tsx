@@ -22,6 +22,7 @@ interface CalendarState {
   setRange: (from: string | undefined, to: string | undefined) => void;
   toggleStatus: (status: BookingStatus) => void;
   setAllStatuses: (on: boolean) => void;
+  setStatuses: (statuses: BookingStatus[]) => void;
 }
 
 const NONE_SENTINEL = "__none__";
@@ -92,6 +93,7 @@ export function CalendarProvider({ children }: { children: React.ReactNode }) {
         update({ status: active.size === 0 ? [NONE_SENTINEL] : Array.from(active) });
       },
       setAllStatuses: (on) => update({ status: on ? undefined : [NONE_SENTINEL] }),
+      setStatuses: (list) => update({ status: list.length ? list : [NONE_SENTINEL] }),
     }),
     // recordTypes/statuses are rebuilt each render from params; key on their contents.
     // eslint-disable-next-line react-hooks/exhaustive-deps

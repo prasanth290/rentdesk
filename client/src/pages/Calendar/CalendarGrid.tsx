@@ -136,7 +136,7 @@ function Chip({ o, day, compact }: { o: OrderEvent; day: string; compact?: boole
   const color = STATUS_COLORS[o.status];
   const starts = o.from === day;
   const ends = o.to === day;
-  const label = `${o.id} · ${o.customerName}`;
+  const label = `${o.customerName} · ${o.id}`;
   return (
     <Link
       to={orderHref(o)}

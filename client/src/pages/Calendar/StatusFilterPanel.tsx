@@ -1,5 +1,38 @@
-import { BOOKING_STATUSES, STATUS_COLORS } from "@aeoncare/shared";
+import { chipClass } from "../../components/ChipGroup.js";
+import { BOOKING_STATUSES, STATUS_COLORS, type BookingStatus } from "@aeoncare/shared";
 import { useCalendarStore } from "../../state/calendarStore.js";
+
+/** One-tap status sets, so the common views need no ticking. */
+export const CALENDAR_QUICK: { label: string; statuses: readonly BookingStatus[] }[] = [
+  { label: "All", statuses: BOOKING_STATUSES },
+  { label: "Active", statuses: BOOKING_STATUSES.filter((s) => !["Completed", "Cancelled", "Pending Cancel"].includes(s)) },
+  { label: "Booked", statuses: ["Upcoming", "Postponed"] },
+  { label: "Out now", statuses: ["Delivered", "Partially delivered", "Ongoing", "Overdue"] },
+  { label: "Overdue", statuses: ["Overdue"] },
+];
+
+export function QuickStatusChips() {
+  const { statuses, setStatuses } = useCalendarStore();
+  const same = (a: readonly BookingStatus[]) => a.length === statuses.length && a.every((s) => statuses.includes(s));
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      {CALENDAR_QUICK.map((q) => {
+        const on = same(q.statuses);
+        return (
+          <button
+            key={q.label}
+            type="button"
+            aria-pressed={on}
+            onClick={() => setStatuses([...q.statuses])}
+            className={chipClass(on)}
+          >
+            {q.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 export function StatusFilterPanel() {
   const { statuses, toggleStatus, setAllStatuses } = useCalendarStore();
