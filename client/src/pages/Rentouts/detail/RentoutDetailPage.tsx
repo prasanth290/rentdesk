@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { diffInDays, formatDDMMYYYY, formatDateTime, todayISO } from "@aeoncare/shared";
 import { Header } from "../../../components/layout/Header.js";
+import { PageSkeleton } from "../../../components/Placeholders.js";
 import { StatusPill } from "../../../components/StatusPill.js";
 import { useCancelOrder, useConvertToRentout, useCreateQuotation, useCreateRent, useDeleteRentout, useRentout } from "../../../hooks/useRentouts.js";
 import { formatCentsINR } from "@aeoncare/shared";
@@ -92,7 +93,7 @@ export function RentoutDetailPage({ basePath }: { basePath: "/rentouts" | "/quot
     return (
       <>
         <Header title={id ?? ""} subtitle="Loading…" />
-        <p className="p-8 text-center text-sm text-muted">Loading…</p>
+        <PageSkeleton label="Loading order" />
       </>
     );
   }
@@ -159,12 +160,14 @@ export function RentoutDetailPage({ basePath }: { basePath: "/rentouts" | "/quot
       />
 
       <div className="mx-3 mt-3 flex flex-wrap items-center gap-1 rounded-xl border border-line bg-surface px-3 py-2">
+        {/* On phones the tabs are one row that scrolls sideways; the buttons sit on their own row. */}
+        <div className="flex flex-wrap items-center gap-1 max-sm:-mx-1 max-sm:w-full max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:px-1 max-sm:pb-1">
         {tabs.map((t) => (
           <button
             key={t}
             type="button"
             onClick={() => setTab(t)}
-            className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+            className={`shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
               tab === t ? "bg-primary text-white" : "text-muted hover:bg-background"
             }`}
           >
@@ -183,6 +186,7 @@ export function RentoutDetailPage({ basePath }: { basePath: "/rentouts" | "/quot
             })()}
           </button>
         ))}
+        </div>
         <span className="ml-auto" />
         {can("rentals.edit") ? (
           <button

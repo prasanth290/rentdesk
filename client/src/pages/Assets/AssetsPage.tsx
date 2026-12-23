@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import clsx from "clsx";
 import { formatCentsINR, formatDDMMYYYY, type AssetDTO } from "@aeoncare/shared";
 import { ChipGroup } from "../../components/ChipGroup.js";
+import { EmptyState, TableSkeleton } from "../../components/Placeholders.js";
 import { Header } from "../../components/layout/Header.js";
 import { ConfirmDialog } from "../../components/ConfirmDialog.js";
 import { Dropdown, IconButton } from "../../components/Dropdown.js";
@@ -162,11 +163,13 @@ export function AssetsPage() {
       {deleteError ? <p className="mx-3 mt-3 rounded-lg bg-coral/10 px-3 py-2 text-sm text-coral">{deleteError}</p> : null}
 
       {isLoading ? (
-        <p className="p-8 text-center text-sm text-muted">Loading assets…</p>
+        <TableSkeleton cols={7} label="Loading assets" />
       ) : assets.length === 0 ? (
-        <p className="mx-3 mt-3 rounded-xl border border-line bg-surface p-8 text-center text-sm text-muted">
-          {search || filtered ? "No assets match the current search and filters." : "No assets yet. Add your first one with + Asset."}
-        </p>
+        search || filtered ? (
+          <EmptyState title="No assets match" body="Try a different name or barcode, or clear the filters." onClear={() => (setSearch(""), setCategoryId(undefined), setAvailability(undefined))} />
+        ) : (
+          <EmptyState title="No assets yet" body="Assets are the items you rent out. Add one, set its price, then add stock at a branch." action={{ label: "+ New asset", to: "/assets/new" }} />
+        )
       ) : view === "grid" ? (
         <div className={clsx("mx-3 mt-3")}>
           <AssetGrid assets={assets} onEdit={(a) => navigate(`/assets/${a.id}/edit`)} onDelete={setPendingDelete} />

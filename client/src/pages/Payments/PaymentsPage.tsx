@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import clsx from "clsx";
 import { PAYMENT_MODES, PAYMENT_PURPOSES, STATUS_COLORS, formatCentsINR, formatDDMMYYYY, type PaymentDTO, isQuotationId } from "@aeoncare/shared";
+import { EmptyState, TableSkeleton } from "../../components/Placeholders.js";
 import { Header } from "../../components/layout/Header.js";
 import { Dropdown, IconButton } from "../../components/Dropdown.js";
 import { ConfirmDialog } from "../../components/ConfirmDialog.js";
@@ -183,9 +184,13 @@ export function PaymentsPage() {
       {actionError ? <p className="mx-3 mt-3 rounded-lg bg-coral/10 px-3 py-2 text-sm text-coral">{actionError}</p> : null}
 
       {isLoading ? (
-        <p className="p-8 text-center text-sm text-muted">Loading payments…</p>
+        <TableSkeleton cols={6} label="Loading payments" />
       ) : payments.length === 0 ? (
-        <p className="mx-3 mt-3 rounded-xl border border-line bg-surface p-8 text-center text-sm text-muted">No payments match the current filters.</p>
+        filtered || q ? (
+          <EmptyState title="No payments match" body="Try another search, or clear the filters." onClear={() => (setPurpose(""), setMode(""), setQ(""))} />
+        ) : (
+          <EmptyState title="No payments yet" body="Payments you record on an order's Payments tab appear here, across all orders." />
+        )
       ) : (
         <TableCard pagination={pg} hasTotals>
           <table className="w-full border-separate border-spacing-0 text-sm">

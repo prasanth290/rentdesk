@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
 import { formatCentsINR, formatDDMMYYYY, formatTime12, type DashboardTodayDTO, type TodayListDTO, type TodayOrderDTO } from "@aeoncare/shared";
 import { api } from "../../lib/api.js";
+import { Bone } from "../../components/Placeholders.js";
 
 /** The dashboard's first card: what needs doing today, each row opening its order. */
 export function TodayPanel({ branchId }: { branchId?: number }) {
@@ -103,7 +104,15 @@ function TodayCard({
       {headline ? <p className="num px-4 pt-3 text-lg font-bold text-ink">{headline}</p> : null}
       <ul className="flex-1 px-2 py-2">
         {loading ? (
-          <li className="px-2 py-2 text-sm text-muted">Loading…</li>
+          [0, 1, 2].map((i) => (
+            <li key={i} className="flex items-center gap-3 px-2 py-2">
+              <span className="flex-1">
+                <Bone className="h-3.5 w-32" />
+                <Bone className="mt-1.5 h-2.5 w-16" />
+              </span>
+              <Bone className="h-3 w-14" />
+            </li>
+          ))
         ) : !list?.items.length ? (
           <li className="px-2 py-2 text-sm text-muted">{empty}</li>
         ) : (

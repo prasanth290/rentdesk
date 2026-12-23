@@ -2,7 +2,8 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import clsx from "clsx";
 import { BOOKING_STATUSES, STATUS_COLORS, formatDDMMYYYY, type BookingStatus, type RentoutListRowDTO, formatDateTime } from "@aeoncare/shared";
-import { chipClass } from "../../components/ChipGroup.js";
+import { chipClass, chipRowClass } from "../../components/ChipGroup.js";
+import { EmptyState, TableSkeleton } from "../../components/Placeholders.js";
 import { Header } from "../../components/layout/Header.js";
 import { Dropdown, IconButton, MenuItem } from "../../components/Dropdown.js";
 import { useBranch } from "../../state/branchStore.js";
@@ -98,7 +99,7 @@ const QUOTATION_CHIPS: Chip[] = [
 
 function QuickChips({ chips, activeKey, onPick }: { chips: Chip[]; activeKey?: string; onPick: (c: Chip) => void }) {
   return (
-    <div className="flex w-full flex-wrap items-center gap-1.5">
+    <div className={clsx("w-full", chipRowClass)}>
       {chips.map((c) => (
         <button
           key={c.key}
@@ -354,7 +355,27 @@ function OrdersListInner({ type }: { type: OrderType }) {
       </div>
 
       {isLoading ? (
-        <p className="p-8 text-center text-sm text-muted">Loading {title.toLowerCase()}…</p>
+        <TableSkeleton cols={8} label={`Loading ${title.toLowerCase()}`} />
+      ) : rows.length === 0 ? (
+        statuses.length || delivery || ret || owing || q ? (
+          <EmptyState
+            title={`No ${title.toLowerCase()} match these filters`}
+            body="Try another chip or clear the filters to see everything."
+            onClear={() => {
+              setStatuses([]);
+              setDelivery("");
+              setRet("");
+              setOwing(false);
+              setQ(undefined);
+            }}
+          />
+        ) : (
+          <EmptyState
+            title={isRentout ? "No rentouts yet" : "No quotations yet"}
+            body={isRentout ? "A rentout books items for a customer and tracks hand-over, return and payment." : "Send a priced quote first; convert it to a rentout when the customer agrees."}
+            action={{ label: isRentout ? "+ New rentout" : "+ New quotation", to: `/${type}s/new` }}
+          />
+        )
       ) : (
         <RentoutTable rows={rows} basePath={`/${type}s` as "/rentouts" | "/quotations"} visible={columns.on} />
       )}

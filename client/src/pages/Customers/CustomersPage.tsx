@@ -3,6 +3,7 @@ import { TableCard, usePagination } from "../../components/table/TableCard.js";
 import { useState } from "react";
 import { whatsappNumber, type CustomerDTO } from "@aeoncare/shared";
 import { ChipGroup } from "../../components/ChipGroup.js";
+import { EmptyState, TableSkeleton } from "../../components/Placeholders.js";
 import { Header } from "../../components/layout/Header.js";
 import { FloatInput } from "../../components/form/Float.js";
 import { ActionButton, DeleteIcon, EditIcon, actionLinkClass } from "../../components/table/RowActions.js";
@@ -51,9 +52,13 @@ export function CustomersPage() {
       {deleteError ? <p className="mx-3 mt-3 rounded-lg bg-coral/10 px-3 py-2 text-sm text-coral">{deleteError}</p> : null}
 
       {isLoading ? (
-        <p className="p-8 text-center text-sm text-muted">Loading customers…</p>
+        <TableSkeleton cols={7} label="Loading customers" />
       ) : customers.length === 0 ? (
-        <p className="mx-3 mt-3 rounded-xl border border-line bg-surface p-8 text-center text-sm text-muted">No customers match the current filters.</p>
+        q || isActive !== undefined ? (
+          <EmptyState title="No customers match" body="Check the spelling, or search by mobile number." onClear={() => (setQ(""), setIsActive(undefined))} />
+        ) : (
+          <EmptyState title="No customers yet" body="Add the people and companies you rent to. You can also add one while creating a rentout." action={{ label: "+ New customer", to: "/customers/new" }} />
+        )
       ) : (
         <TableCard pagination={pg}>
           <table className="w-full min-w-[900px] border-separate border-spacing-0 text-sm">

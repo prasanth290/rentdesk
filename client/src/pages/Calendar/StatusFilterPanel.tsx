@@ -1,4 +1,4 @@
-import { chipClass } from "../../components/ChipGroup.js";
+import { chipClass, chipRowClass } from "../../components/ChipGroup.js";
 import { BOOKING_STATUSES, STATUS_COLORS, type BookingStatus } from "@aeoncare/shared";
 import { useCalendarStore } from "../../state/calendarStore.js";
 
@@ -15,7 +15,7 @@ export function QuickStatusChips() {
   const { statuses, setStatuses } = useCalendarStore();
   const same = (a: readonly BookingStatus[]) => a.length === statuses.length && a.every((s) => statuses.includes(s));
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
+    <div className={chipRowClass}>
       {CALENDAR_QUICK.map((q) => {
         const on = same(q.statuses);
         return (

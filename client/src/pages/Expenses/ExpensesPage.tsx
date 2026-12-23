@@ -2,6 +2,7 @@ import { TableCard, usePagination } from "../../components/table/TableCard.js";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { formatCentsINR, formatDDMMYYYY, toCents, isQuotationId } from "@aeoncare/shared";
+import { EmptyState, TableSkeleton } from "../../components/Placeholders.js";
 import { Header } from "../../components/layout/Header.js";
 import { Modal } from "../../components/Modal.js";
 import { useUsers } from "../../hooks/useAssets.js";
@@ -169,9 +170,13 @@ export function ExpensesPage() {
       </div>
 
       {isLoading ? (
-        <p className="p-8 text-center text-sm text-muted">Loading expenses…</p>
+        <TableSkeleton cols={6} label="Loading expenses" />
       ) : expenses.length === 0 ? (
-        <p className="p-8 text-center text-sm text-muted">No expenses match the current filters.</p>
+        q || categoryId !== undefined || expenseType ? (
+          <EmptyState title="No expenses match" body="Try another search, or clear the filters." onClear={() => (setQ(""), setCategoryId(undefined), setExpenseType(undefined))} />
+        ) : (
+          <EmptyState title="No expenses yet" body="Record running costs here (fuel, repairs, salaries), or against a single order from its Expenses tab." />
+        )
       ) : (
         <TableCard pagination={pg} hasTotals>
           <table className="w-full min-w-[900px] border-separate border-spacing-0 text-sm">
