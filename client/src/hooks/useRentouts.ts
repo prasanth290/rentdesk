@@ -196,7 +196,12 @@ export function useCancelOrder(rentoutId: string) {
 
 export interface AvailableAssetRow {
   asset: AssetDTO;
+  /** Units free at the order's branch. */
   availableQty: number;
+  /** Units free at the business's other branches; a line can be taken from there. */
+  elsewhere?: { branchId: number; branchName: string; availableQty: number }[];
+  /** False when no branch has any units at all. */
+  inStock?: boolean;
 }
 
 export function useAvailableAssets(params: {

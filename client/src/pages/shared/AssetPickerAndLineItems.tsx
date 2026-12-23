@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import type { RentoutLineItemDTO } from "@aeoncare/shared";
 import { diffInDays, formatCentsINR, splitSerials } from "@aeoncare/shared";
-import { useCategories } from "../../hooks/useAssets.js";
+import { useBranches, useCategories } from "../../hooks/useAssets.js";
 import { useAddLineItem, useAvailableAssets, useDeleteLineItem, useUpdateLineItem, type AvailableAssetRow } from "../../hooks/useRentouts.js";
 import { useAuth } from "../../state/authStore.js";
 import { SerialPicker } from "../Rentouts/detail/SerialPicker.js";
@@ -63,6 +63,8 @@ export function AssetPickerAndLineItems({
   const boxRef = useRef<HTMLDivElement>(null);
 
   const { data: categories = [] } = useCategories();
+  const { data: branches = [] } = useBranches();
+  const branchName = (id: number) => branches.find((b) => b.id === id)?.name ?? "another branch";
   const { data: available = [], isLoading } = useAvailableAssets({ branchId, rentFrom, rentTo, categoryId });
   const addLineItem = useAddLineItem(rentoutId);
   const updateLineItem = useUpdateLineItem(rentoutId);
@@ -115,10 +117,10 @@ export function AssetPickerAndLineItems({
     }
   }
 
-  async function addAsset(row: AvailableAssetRow) {
+  async function addAsset(row: AvailableAssetRow, fromBranchId: number = branchId) {
     setError(null);
     recent.push(row.asset.id);
-    const existing = lines.find((l) => l.assetId === row.asset.id && l.branchId === branchId);
+    const existing = lines.find((l) => l.assetId === row.asset.id && l.branchId === fromBranchId);
     if (existing) {
       setSearch("");
       return saveLine(existing, { qty: existing.qty + 1 });
@@ -137,7 +139,7 @@ export function AssetPickerAndLineItems({
         rentFrom,
         rentTo,
         qty: 1,
-        branchId,
+        branchId: fromBranchId,
         assetPriceCents,
         totalPriceCents: assetPriceCents * days,
         depositCents,
@@ -154,6 +156,7 @@ export function AssetPickerAndLineItems({
     const exact = available.find((r) => r.asset.barcode && r.asset.barcode.toLowerCase() === q);
     const pick = exact ?? (filtered.length === 1 ? filtered[0] : undefined);
     if (pick && pick.availableQty > 0) void addAsset(pick);
+    else if (pick?.elsewhere?.length) void addAsset(pick, pick.elsewhere[0].branchId);
     else if (exact) setError(`${exact.asset.name} has no units free for these dates.`);
   }
 
@@ -162,40 +165,64 @@ export function AssetPickerAndLineItems({
   const totalDeposit = lines.reduce((s, li) => s + li.totalDepositCents, 0);
   const missingSerials = lines.filter((li) => li.serialTracked && splitSerials(li.serialNo).length < li.qty);
 
+  /** Units free here, or failing that the first other branch with free units. */
+  const canAdd = (r: AvailableAssetRow) => r.asset.noInventoryTracking || r.availableQty > 0 || !!r.elsewhere?.length;
+  const addBest = (r: AvailableAssetRow) => (r.availableQty > 0 || r.asset.noInventoryTracking ? addAsset(r) : r.elsewhere?.length ? addAsset(r, r.elsewhere[0].branchId) : undefined);
+
   function Result({ row }: { row: AvailableAssetRow }) {
     const dayPrice = row.asset.calculationMethods.find((m) => m.method === "Day")?.priceWithGstCents;
-    const out = row.availableQty <= 0 && !row.asset.noInventoryTracking;
-    const low = !out && !row.asset.noInventoryTracking && row.availableQty <= LOW_STOCK;
+    const tracked = !row.asset.noInventoryTracking;
+    const out = tracked && row.availableQty <= 0;
+    const low = !out && tracked && row.availableQty <= LOW_STOCK;
+    const elsewhere = out ? (row.elsewhere ?? []) : [];
+    const blocked = out && !elsewhere.length;
     return (
-      <button
-        type="button"
-        disabled={out || addLineItem.isPending}
-        onClick={() => void addAsset(row)}
-        className={clsx("flex w-full items-center gap-3 px-3 py-2 text-left text-sm", out ? "cursor-not-allowed opacity-50" : "hover:bg-background")}
-      >
-        {row.asset.images[0]?.url ? (
-          <img src={row.asset.images[0].url} alt="" className="h-10 w-10 shrink-0 rounded-md object-cover ring-1 ring-line" />
-        ) : (
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-slate-100 text-xs font-semibold text-slate-500">{row.asset.name.slice(0, 2).toUpperCase()}</span>
-        )}
-        <span className="min-w-0 flex-1">
-          <span className="block truncate font-medium text-ink">{row.asset.name}</span>
-          <span className="flex flex-wrap items-center gap-2 text-xs text-muted">
-            {dayPrice != null ? <span className="num rounded bg-primary-soft px-1.5 text-primary">{formatCentsINR(dayPrice)}/day</span> : <span>No day price</span>}
-            {row.asset.barcode ? <span>{row.asset.barcode}</span> : null}
+      <div className={clsx("flex w-full items-center gap-3 px-3 py-2 text-sm", blocked ? "opacity-50" : "hover:bg-background")}>
+        <button
+          type="button"
+          disabled={blocked || addLineItem.isPending}
+          onClick={() => void addBest(row)}
+          className={clsx("flex min-w-0 flex-1 items-center gap-3 text-left", blocked && "cursor-not-allowed")}
+        >
+          {row.asset.images[0]?.url ? (
+            <img src={row.asset.images[0].url} alt="" className="h-10 w-10 shrink-0 rounded-md object-cover ring-1 ring-line" />
+          ) : (
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-slate-100 text-xs font-semibold text-slate-500">{row.asset.name.slice(0, 2).toUpperCase()}</span>
+          )}
+          <span className="min-w-0 flex-1">
+            <span className="block truncate font-medium text-ink">{row.asset.name}</span>
+            <span className="flex flex-wrap items-center gap-2 text-xs text-muted">
+              {dayPrice != null ? <span className="num rounded bg-primary-soft px-1.5 text-primary">{formatCentsINR(dayPrice)}/day</span> : <span>No day price</span>}
+              {row.asset.barcode ? <span>{row.asset.barcode}</span> : null}
+            </span>
           </span>
-        </span>
-        {row.asset.noInventoryTracking ? (
+        </button>
+        {!tracked ? (
           <span className="text-xs text-muted">Not tracked</span>
+        ) : elsewhere.length ? (
+          <span className="flex shrink-0 flex-col items-end gap-1">
+            <span className="text-xs text-muted">None at this branch</span>
+            {elsewhere.map((e) => (
+              <button
+                key={e.branchId}
+                type="button"
+                disabled={addLineItem.isPending}
+                onClick={() => void addAsset(row, e.branchId)}
+                className="num rounded-full bg-sage/15 px-2 py-0.5 text-xs font-medium text-sage hover:bg-sage/25"
+              >
+                Add from {e.branchName} · {e.availableQty} free
+              </button>
+            ))}
+          </span>
         ) : out ? (
-          <span className="text-xs font-medium text-coral">None free</span>
+          <span className="text-xs font-medium text-coral">{row.inStock === false ? "No stock: add units on the asset" : "None free for these dates"}</span>
         ) : (
           <span className={clsx("num rounded-full px-2 py-0.5 text-xs font-medium", low ? "bg-amber/15 text-[#8A5A0B]" : "bg-sage/15 text-sage")}>
             {low ? "Low · " : ""}
             {row.availableQty} free
           </span>
         )}
-      </button>
+      </div>
     );
   }
 
@@ -244,8 +271,8 @@ export function AssetPickerAndLineItems({
                     <button
                       key={r.asset.id}
                       type="button"
-                      disabled={r.availableQty <= 0 && !r.asset.noInventoryTracking}
-                      onClick={() => void addAsset(r)}
+                      disabled={!canAdd(r)}
+                      onClick={() => void addBest(r)}
                       className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-primary-soft hover:text-primary disabled:opacity-50"
                     >
                       {r.asset.name}
@@ -257,7 +284,7 @@ export function AssetPickerAndLineItems({
             {isLoading ? (
               <p className="p-3 text-sm text-muted">Checking availability…</p>
             ) : !filtered.length ? (
-              <p className="p-3 text-sm text-muted">{q ? "No asset matches." : "No assets at this branch."}</p>
+              <p className="p-3 text-sm text-muted">{q ? "No asset matches." : "No assets yet. Add them under Assets."}</p>
             ) : (
               filtered.map((row) => <Result key={row.asset.id} row={row} />)
             )}
@@ -295,6 +322,7 @@ export function AssetPickerAndLineItems({
                         {li.assetImageUrl ? <img src={li.assetImageUrl} alt="" className="h-8 w-8 rounded object-cover ring-1 ring-line" /> : null}
                         <div className="min-w-0">
                           <p className="font-medium text-ink">{li.assetName}</p>
+                          {li.branchId !== branchId ? <p className="text-xs text-muted">From {branchName(li.branchId)}</p> : null}
                           {li.serialTracked ? (
                             <button
                               type="button"

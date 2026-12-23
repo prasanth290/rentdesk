@@ -78,24 +78,38 @@ export interface AvailableAssetsFilters {
   categoryId?: number;
 }
 
-/** Backs `GET /assets/available` — the Rentout/Quotation asset picker's source of truth. */
+/**
+ * Backs `GET /assets/available` — the Rentout/Quotation asset picker's source of truth.
+ * Lists every asset: units free at the order's branch, plus units free at the business's other
+ * branches (a line can come from another branch), so stock kept elsewhere never looks like 0.
+ */
 export async function listAvailableAssets(filters: AvailableAssetsFilters) {
   const assets = await prisma.asset.findMany({
-    where: {
-      ...(filters.categoryId ? { categoryId: filters.categoryId } : {}),
-      stocks: { some: { branchId: filters.branchId, quantity: { gt: 0 } } },
-    },
+    where: { ...(filters.categoryId ? { categoryId: filters.categoryId } : {}) },
     ...assetWithRelations,
+    orderBy: { name: "asc" },
   });
 
   const results = [];
   for (const asset of assets) {
-    const availableQty = asset.noInventoryTracking
-      ? Infinity
-      : await getAvailableQty(asset.id, filters.branchId, filters.rentFrom, filters.rentTo);
+    if (asset.noInventoryTracking) {
+      results.push({ asset: toAssetDTO(asset, new Map(), filters.branchId), availableQty: 999999, elsewhere: [], inStock: true });
+      continue;
+    }
+    const here = asset.stocks.some((s) => s.branchId === filters.branchId && s.quantity > 0)
+      ? await getAvailableQty(asset.id, filters.branchId, filters.rentFrom, filters.rentTo)
+      : 0;
+    const elsewhere = [];
+    for (const s of asset.stocks) {
+      if (s.branchId === filters.branchId || s.quantity <= 0) continue;
+      const free = await getAvailableQty(asset.id, s.branchId, filters.rentFrom, filters.rentTo);
+      if (free > 0) elsewhere.push({ branchId: s.branchId, branchName: s.branch.name, availableQty: free });
+    }
     results.push({
       asset: toAssetDTO(asset, new Map(), filters.branchId),
-      availableQty: Number.isFinite(availableQty) ? availableQty : 999999,
+      availableQty: here,
+      elsewhere,
+      inStock: asset.stocks.some((s) => s.quantity > 0),
     });
   }
   return results;
