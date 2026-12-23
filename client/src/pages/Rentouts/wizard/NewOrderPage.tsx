@@ -7,14 +7,12 @@ import {
   useCreateQuotation,
   useCreateRent,
   useCreateRentout,
-  useRecordPayment,
   useRentout,
   useUpdateRentout,
 } from "../../../hooks/useRentouts.js";
-import { FloatInput, FloatSelect, FormFooter, btn } from "../../../components/form/Float.js";
+import { FormFooter, btn } from "../../../components/form/Float.js";
 import { RentoutDetailsForm, daysBetween } from "../../shared/RentoutDetailsForm.js";
 import { AssetPickerAndLineItems } from "../../shared/AssetPickerAndLineItems.js";
-import { PricingPanel } from "../../shared/PricingPanel.js";
 import { emptyDetailsDraft, type DetailsDraft } from "./types.js";
 
 type OrderType = "rentout" | "quotation";
@@ -78,46 +76,6 @@ function Stepper({ steps, current, onPick, canPick }: { steps: string[]; current
           </button>
         </div>
       ))}
-    </div>
-  );
-}
-
-function DepositBox({ rentoutId }: { rentoutId: string }) {
-  const { data: rentout } = useRentout(rentoutId);
-  const recordPayment = useRecordPayment(rentoutId);
-  const [amount, setAmount] = useState("");
-  const [mode, setMode] = useState<"cash" | "upi" | "bank_transfer" | "cheque" | "other">("cash");
-
-  async function add() {
-    if (!amount) return;
-    await recordPayment.mutateAsync({
-      purpose: "deposit",
-      amountCents: Math.round(Number(amount) * 100),
-      paymentDate: new Date().toISOString().slice(0, 10),
-      paymentMode: mode,
-    });
-    setAmount("");
-  }
-
-  return (
-    <div className="rounded-xl border border-line bg-surface p-4">
-      <h3 className="mb-4 text-sm font-semibold text-ink">Deposit / advance</h3>
-      <div className="flex flex-wrap items-start gap-3">
-        <FloatInput label="Amount" type="number" min={0} className="w-40" value={amount} onChange={(e) => setAmount(e.target.value)} />
-        <FloatSelect label="Payment mode" className="w-44" value={mode} onChange={(e) => setMode(e.target.value as typeof mode)}>
-          <option value="cash">Cash</option>
-          <option value="upi">UPI</option>
-          <option value="bank_transfer">Bank transfer</option>
-          <option value="cheque">Cheque</option>
-          <option value="other">Other</option>
-        </FloatSelect>
-        <button type="button" disabled={!amount || recordPayment.isPending} onClick={add} className={btn.outline + " h-10"}>
-          + Add payment
-        </button>
-        <p className="num ml-auto self-center text-sm text-ink">
-          Deposited so far: <b>{formatCentsINR(rentout?.deposited ?? 0)}</b>
-        </p>
-      </div>
     </div>
   );
 }
@@ -208,12 +166,29 @@ export function NewOrderPage({ type }: { type: OrderType }) {
                 lineItems={order.lineItems}
               />
             </div>
-            {order.pricing ? (
-              <div className="rounded-xl border border-line bg-surface p-4">
-                <PricingPanel rentoutId={orderId} pricing={order.pricing} />
+            {order.pricing && order.lineItems.length ? (
+              <div className="num flex flex-wrap items-center gap-x-6 gap-y-1 rounded-xl border border-line bg-surface px-4 py-3 text-sm text-muted">
+                <span>
+                  Rent <b className="text-ink">{formatCentsINR(order.pricing.rentAmountCents)}</b>
+                </span>
+                {order.pricing.gstEnabled ? (
+                  <span>
+                    GST <b className="text-ink">{formatCentsINR(order.pricing.cgstAmountCents + order.pricing.sgstAmountCents)}</b>
+                  </span>
+                ) : null}
+                <span>
+                  Grand total <b className="text-primary">{formatCentsINR(order.pricing.grandTotalCents)}</b>
+                </span>
+                {order.pricing.depositTotalCents ? (
+                  <span>
+                    Deposit <b className="text-ink">{formatCentsINR(order.pricing.depositTotalCents)}</b>
+                  </span>
+                ) : null}
+                <span className="basis-full text-xs sm:ml-auto sm:basis-auto">
+                  Discount, shipping, GST{type === "rentout" ? " and payments" : ""} are on the {noun}&apos;s Payments tab.
+                </span>
               </div>
             ) : null}
-            {type === "rentout" ? <DepositBox rentoutId={orderId} /> : null}
           </div>
         ) : (
           <p className="p-8 text-center text-sm text-muted">Loading…</p>
