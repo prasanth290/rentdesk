@@ -49,6 +49,7 @@ export function useUpdateAsset() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["assets"] });
       queryClient.invalidateQueries({ queryKey: ["asset"] });
+      queryClient.invalidateQueries({ queryKey: ["available-assets"] });
     },
   });
 }

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useParams } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
 import { CALC_METHODS, type CalcMethodType } from "@aeoncare/shared";
 import { FloatInput, FloatSelect, FloatTextarea, FormFooter, btn } from "../../../components/form/Float.js";
@@ -162,6 +163,8 @@ function AssetForm({ initial, onSaved }: { initial: AssetDraft; onSaved: (create
     setStaged((s) => [...s, ...next]);
   }
 
+  const queryClient = useQueryClient();
+
   async function save(createAnother: boolean) {
     setError(null);
     if (!draft.name.trim()) return setError("Name is required.");
@@ -174,6 +177,8 @@ function AssetForm({ initial, onSaved }: { initial: AssetDraft; onSaved: (create
         setUploading(true);
         for (const s of staged) await api.upload(`/assets/${saved.id}/images`, s.file);
         setUploading(false);
+        // The lists refreshed when the details saved, before these photos existed: refresh again.
+        for (const key of [["assets"], ["asset"], ["available-assets"]]) void queryClient.invalidateQueries({ queryKey: key });
       }
       setStaged([]);
       if (createAnother) onSaved(true);

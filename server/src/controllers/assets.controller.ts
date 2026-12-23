@@ -120,6 +120,8 @@ export async function updateAsset(req: Request, res: Response, next: NextFunctio
       await tx.assetLink.deleteMany({ where: { assetId: id } });
       await tx.stock.deleteMany({ where: { assetId: id } });
       await tx.assetAttributeValue.deleteMany({ where: { assetId: id } });
+      // Photos removed on the edit page (uploads are added separately, after this save).
+      if (Array.isArray(req.body?.images)) await tx.assetImage.deleteMany({ where: { assetId: id, url: { notIn: input.images.map((i) => i.url) } } });
 
       return tx.asset.update({
         where: { id },
