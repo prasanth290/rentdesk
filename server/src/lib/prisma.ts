@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { Prisma, PrismaClient } from "@prisma/client";
 import { currentStore } from "./tenant.js";
 import { HttpError } from "./httpError.js";
@@ -133,9 +134,19 @@ const LABEL: Record<string, string> = {
   TransferOrder: "Transfer order", ListItem: "Attribute", ReturnOrder: "Return order", AdjustmentOrder: "Adjustment order", User: "Team member",
 };
 
-const base = new PrismaClient();
+// Hosted databases are far from the server (each query is a round trip), so give transactions
+// more room than Prisma's 5 s default.
+const base = new PrismaClient({ transactionOptions: { maxWait: 10_000, timeout: 20_000 } });
 
-const delegate = (model: string) => (base as unknown as Record<string, { count: (a: object) => Promise<number> }>)[model[0].toLowerCase() + model.slice(1)];
+/**
+ * The interactive transaction running in this call chain, if any. The ownership check below must
+ * query through it: on a separate connection it would wait for the transaction's connection to come
+ * free, which never happens when the pool has one connection (as on Vercel), and the save times out.
+ */
+const activeTx = new AsyncLocalStorage<unknown>();
+
+const delegate = (model: string) =>
+  ((activeTx.getStore() ?? base) as unknown as Record<string, { count: (a: object) => Promise<number> }>)[model[0].toLowerCase() + model.slice(1)];
 
 function collectRefs(model: string, data: unknown, out: { model: string; id: unknown }[]) {
   if (!data || typeof data !== "object") return;
@@ -166,7 +177,7 @@ async function assertRefsInOrg(model: string, data: unknown, org: number) {
   }
 }
 
-export const prisma = base.$extends({
+const extended = base.$extends({
   name: "tenant",
   query: {
     $allModels: {
@@ -201,6 +212,18 @@ export const prisma = base.$extends({
     },
   },
 });
+
+type TxFn = (tx: unknown) => Promise<unknown>;
+const runTransaction = extended.$transaction.bind(extended) as (arg: unknown, options?: unknown) => Promise<unknown>;
+/** `prisma.$transaction(async (tx) => …)` records `tx` so the ownership check runs inside it. */
+function transaction(arg: unknown, options?: unknown) {
+  if (typeof arg !== "function") return runTransaction(arg, options);
+  return runTransaction((tx: unknown) => activeTx.run(tx, () => (arg as TxFn)(tx)), options);
+}
+
+export const prisma = new Proxy(extended, {
+  get: (target, prop) => (prop === "$transaction" ? transaction : Reflect.get(target, prop)),
+}) as typeof extended;
 
 export type DB = typeof prisma;
 export { Prisma };
