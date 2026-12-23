@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { diffInDays, formatDDMMYYYY, formatDateTime } from "@aeoncare/shared";
 import { Header } from "../../../components/layout/Header.js";
 import { StatusPill } from "../../../components/StatusPill.js";
-import { useCancelOrder, useConvertToRentout, useRentout } from "../../../hooks/useRentouts.js";
+import { useCancelOrder, useConvertToRentout, useDeleteRentout, useRentout } from "../../../hooks/useRentouts.js";
 import { ConfirmDialog } from "../../../components/ConfirmDialog.js";
 import { DetailsTab } from "./DetailsTab.js";
 import { LineItemsTab } from "./LineItemsTab.js";
@@ -40,6 +40,19 @@ export function RentoutDetailPage({ basePath }: { basePath: "/rentouts" | "/quot
   const cancelOrder = useCancelOrder(id ?? "");
   const [actionError, setActionError] = useState<string | null>(null);
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const deleteOrder = useDeleteRentout();
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  async function remove() {
+    setConfirmDelete(false);
+    setActionError(null);
+    try {
+      await deleteOrder.mutateAsync(id ?? "");
+      navigate(basePath);
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : "Could not delete this order.");
+    }
+  }
 
   async function convert() {
     setActionError(null);
@@ -173,6 +186,16 @@ export function RentoutDetailPage({ basePath }: { basePath: "/rentouts" | "/quot
             {rentout.type === "quotation" ? "Cancel quotation" : "Cancel order"}
           </button>
         ) : null}
+        {rentout.status === "Cancelled" && can("rentals.cancel") ? (
+          <button
+            type="button"
+            disabled={deleteOrder.isPending}
+            onClick={() => setConfirmDelete(true)}
+            className="rounded-lg px-3 py-1.5 text-sm font-medium text-coral hover:bg-coral/10 disabled:opacity-50"
+          >
+            {rentout.type === "quotation" ? "Delete quotation" : "Delete order"}
+          </button>
+        ) : null}
       </div>
       {rentout.convertedFromId ? (
         <p className="mx-3 mt-2 text-xs text-muted">
@@ -195,6 +218,17 @@ export function RentoutDetailPage({ basePath }: { basePath: "/rentouts" | "/quot
           cancelLabel={rentout.type === "quotation" ? "Keep quotation" : "Keep order"}
           onConfirm={cancel}
           onCancel={() => setConfirmCancel(false)}
+        />
+      ) : null}
+
+      {confirmDelete ? (
+        <ConfirmDialog
+          title={rentout.type === "quotation" ? `Delete quotation ${rentout.id}?` : `Delete order ${rentout.id}?`}
+          message="It's removed for good, with its items, documents and history. This can't be undone."
+          confirmLabel="Delete"
+          cancelLabel="Keep it"
+          onConfirm={remove}
+          onCancel={() => setConfirmDelete(false)}
         />
       ) : null}
 

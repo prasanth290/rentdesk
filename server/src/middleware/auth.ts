@@ -155,6 +155,7 @@ const RULES: { methods: string; path: RegExp; permission: Permission | null }[] 
   { methods: "POST", path: /^\/api\/rentouts\/[^/]+\/collect$/, permission: "payments.record" },
   { methods: "POST", path: /^\/api\/rentouts\/[^/]+\/(deliver|receive|movements\/\d+\/undo)$/, permission: "deliveries.handle" },
   { methods: "POST", path: /^\/api\/rentouts\/[^/]+\/confirm-cancel$/, permission: "rentals.cancel" },
+  { methods: "DELETE", path: /^\/api\/rentouts\/[^/]+$/, permission: "rentals.cancel" },
   { methods: "POST", path: /^\/api\/rentouts\/[^/]+\/expenses$/, permission: "expenses.edit" },
   { methods: "*", path: /^\/api\/(customers|customer-categories)(\/|$)/, permission: "customers.edit" },
   { methods: "*", path: /^\/api\/(assets|brands|categories)(\/|$)/, permission: "assets.edit" },

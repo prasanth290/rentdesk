@@ -327,8 +327,28 @@ export async function updateRentoutDetails(
   return (await getRentoutById(id))!;
 }
 
-export async function deleteRentout(id: string): Promise<void> {
-  await prisma.rentout.delete({ where: { id } });
+/**
+ * Removes a cancelled order or quotation for good. Money and expense records are kept for the
+ * accounts, so an order that has any is refused; the audit log keeps a line saying who removed it.
+ */
+export async function deleteRentout(id: string, userId?: number): Promise<void> {
+  const r = await prisma.rentout.findUnique({
+    where: { id },
+    select: { id: true, type: true, status: true, customer: { select: { name: true } }, convertedTo: { select: { id: true } }, _count: { select: { payments: true, expenses: true } } },
+  });
+  if (!r) throw new HttpError(404, "Order not found");
+  const what = r.type === "quotation" ? "quotation" : "order";
+  if (r.status !== "Cancelled") throw new HttpError(409, `Cancel this ${what} first; only cancelled ${what}s can be deleted.`);
+  if (r.convertedTo) throw new HttpError(409, `This quotation became order ${r.convertedTo.id}, so it can't be deleted.`);
+  if (r._count.payments > 0) throw new HttpError(409, `This ${what} has payments recorded, so it stays for your accounts.`);
+  if (r._count.expenses > 0) throw new HttpError(409, `This ${what} has expenses recorded, so it stays for your accounts.`);
+  await prisma.$transaction(async (tx) => {
+    await tx.notification.deleteMany({ where: { relatedRentoutId: id } });
+    await tx.rentout.delete({ where: { id } });
+    await tx.auditLog.create({
+      data: { action: "delete", rentoutId: id, userId: userId ?? null, beforeJson: JSON.stringify({ type: r.type, status: r.status, customer: r.customer?.name }), afterJson: "{}" },
+    });
+  });
 }
 
 export interface LineItemInput {

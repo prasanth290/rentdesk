@@ -3,7 +3,6 @@ import { Link, useNavigate } from "react-router-dom";
 import type { RentoutListRowDTO } from "@aeoncare/shared";
 import { formatCentsINR, formatDDMMYYYY, formatDateTime } from "@aeoncare/shared";
 import { StatusPill } from "../../components/StatusPill.js";
-import { Dropdown, MenuItem } from "../../components/Dropdown.js";
 import { TableCard, usePagination } from "../../components/table/TableCard.js";
 
 type Row = RentoutListRowDTO;
@@ -163,7 +162,6 @@ export function RentoutTable({ rows, basePath, visible }: { rows: Row[]; basePat
                 {c.label}
               </th>
             ))}
-            <th className={`${th} sticky right-0 z-10 text-center shadow-[-8px_0_8px_-8px_rgba(15,23,42,0.18)]`}>Actions</th>
           </tr>
         </thead>
         <tbody>
@@ -175,29 +173,6 @@ export function RentoutTable({ rows, basePath, visible }: { rows: Row[]; basePat
                   {c.cell(r)}
                 </td>
               ))}
-              <td className={`${td} sticky right-0 bg-surface text-center shadow-[-8px_0_8px_-8px_rgba(15,23,42,0.18)] group-hover:bg-slate-50`} onClick={(e) => e.stopPropagation()}>
-                <Dropdown
-                  align="right"
-                  title="Actions"
-                  trigger={() => (
-                    <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-white hover:bg-primary-dark">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-                        <circle cx="12" cy="5" r="1.8" />
-                        <circle cx="12" cy="12" r="1.8" />
-                        <circle cx="12" cy="19" r="1.8" />
-                      </svg>
-                    </span>
-                  )}
-                >
-                  {(close) => (
-                    <>
-                      <MenuItem onClick={() => (close(), navigate(`${basePath}/${r.id}`))}>View details</MenuItem>
-                      <MenuItem onClick={() => (close(), window.open(`${basePath}/${r.id}`, "_blank"))}>Open in new tab</MenuItem>
-                      <MenuItem onClick={() => (close(), navigator.clipboard?.writeText(r.id))}>Copy number</MenuItem>
-                    </>
-                  )}
-                </Dropdown>
-              </td>
             </tr>
           ))}
         </tbody>
@@ -210,7 +185,6 @@ export function RentoutTable({ rows, basePath, visible }: { rows: Row[]; basePat
                   {c.total ? c.total(rows) : null}
                 </td>
               ))}
-              <td className="sticky right-0 border-t border-line bg-tablehead" />
             </tr>
           </tfoot>
         ) : null}

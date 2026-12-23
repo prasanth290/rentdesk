@@ -85,7 +85,7 @@ export async function update(req: Request, res: Response, next: NextFunction) {
 
 export async function remove(req: Request, res: Response, next: NextFunction) {
   try {
-    await deleteRentout(req.params.id);
+    await deleteRentout(req.params.id, req.auth?.userId);
     res.status(204).end();
   } catch (err) {
     next(err);
