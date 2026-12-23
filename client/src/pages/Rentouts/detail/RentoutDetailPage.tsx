@@ -1,9 +1,11 @@
 import { useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { diffInDays, formatDDMMYYYY, formatDateTime } from "@aeoncare/shared";
+import { diffInDays, formatDDMMYYYY, formatDateTime, todayISO } from "@aeoncare/shared";
 import { Header } from "../../../components/layout/Header.js";
 import { StatusPill } from "../../../components/StatusPill.js";
-import { useCancelOrder, useConvertToRentout, useDeleteRentout, useRentout } from "../../../hooks/useRentouts.js";
+import { useCancelOrder, useConvertToRentout, useCreateQuotation, useCreateRent, useDeleteRentout, useRentout } from "../../../hooks/useRentouts.js";
+import { formatCentsINR } from "@aeoncare/shared";
+import { NextStepBar, orderProgress } from "./NextStepBar.js";
 import { ConfirmDialog } from "../../../components/ConfirmDialog.js";
 import { DetailsTab } from "./DetailsTab.js";
 import { LineItemsTab } from "./LineItemsTab.js";
@@ -41,6 +43,18 @@ export function RentoutDetailPage({ basePath }: { basePath: "/rentouts" | "/quot
   const [actionError, setActionError] = useState<string | null>(null);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const deleteOrder = useDeleteRentout();
+  const createRent = useCreateRent(id ?? "");
+  const createQuotation = useCreateQuotation(id ?? "");
+
+  async function confirmDraft() {
+    setActionError(null);
+    try {
+      if (rentout?.type === "quotation") await createQuotation.mutateAsync();
+      else await createRent.mutateAsync();
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : "Could not confirm this order.");
+    }
+  }
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   async function remove() {
@@ -84,9 +98,16 @@ export function RentoutDetailPage({ basePath }: { basePath: "/rentouts" | "/quot
   }
 
   const duration = Math.max(1, diffInDays(new Date(rentout.rentTo), new Date(rentout.rentFrom)));
-  const units = rentout.lineItems.reduce((n, li) => n + li.qty, 0);
-  const delivered = rentout.lineItems.reduce((n, li) => n + Math.min(li.qty, li.deliveredQty ?? 0), 0);
-  const returned = rentout.lineItems.reduce((n, li) => n + Math.min(li.qty, li.returnedQty ?? 0), 0);
+  const progress = orderProgress(rentout);
+  const { units, delivered, returned } = progress;
+  /** Small counts on the tabs, so it's clear where work is waiting. */
+  const badge = (t: Tab): { text: string; urgent?: boolean } | null => {
+    if (rentout.type !== "rentout" || ["Draft", "Cancelled"].includes(rentout.status)) return null;
+    if (t === "Deliver assets" && units > delivered) return { text: `${units - delivered} left`, urgent: rentout.rentFrom.slice(0, 10) <= todayISO() };
+    if (t === "Receive assets" && delivered > returned) return { text: `${delivered - returned} out`, urgent: rentout.rentTo.slice(0, 10) < todayISO() };
+    if (t === "Payments" && progress.balance > 0) return { text: `${formatCentsINR(progress.balance)} due`, urgent: units > 0 && returned >= units };
+    return null;
+  };
   // Quotations don't move equipment; the receive tab appears once something has gone out.
   const tabs = TABS.filter((t) => (rentout.type === "quotation" ? t !== "Deliver assets" && t !== "Receive assets" : t !== "Receive assets" || delivered > 0));
 
@@ -127,6 +148,16 @@ export function RentoutDetailPage({ basePath }: { basePath: "/rentouts" | "/quot
         }
       />
 
+      <NextStepBar
+        rentout={rentout}
+        progress={progress}
+        onGo={(t) => setTab(t)}
+        canDeliver={can("deliveries.handle")}
+        canEdit={can("rentals.edit")}
+        onConfirm={() => void confirmDraft()}
+        confirming={createRent.isPending || createQuotation.isPending}
+      />
+
       <div className="mx-3 mt-3 flex flex-wrap items-center gap-1 rounded-xl border border-line bg-surface px-3 py-2">
         {tabs.map((t) => (
           <button
@@ -138,6 +169,18 @@ export function RentoutDetailPage({ basePath }: { basePath: "/rentouts" | "/quot
             }`}
           >
             {t}
+            {(() => {
+              const b = badge(t);
+              return b ? (
+                <span
+                  className={`num ml-1.5 rounded-full px-1.5 py-0.5 text-[11px] font-semibold ${
+                    tab === t ? "bg-white/20 text-white" : b.urgent ? "bg-coral/15 text-coral" : "bg-slate-100 text-slate-600"
+                  }`}
+                >
+                  {b.text}
+                </span>
+              ) : null;
+            })()}
           </button>
         ))}
         <span className="ml-auto" />

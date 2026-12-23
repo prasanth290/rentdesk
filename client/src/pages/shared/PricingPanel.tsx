@@ -8,6 +8,8 @@ const inputClass =
 
 export function PricingPanel({ rentoutId, pricing }: { rentoutId: string; pricing: RentoutPricingDTO }) {
   const updatePricing = useUpdatePricing(rentoutId);
+  /** The bill settings are tucked away: most visits are to take money, not change the bill. */
+  const [editing, setEditing] = useState(false);
 
   const [discountType, setDiscountType] = useState<PricingDiscountType | "">(pricing.discountType ?? "");
   const [discountValue, setDiscountValue] = useState(
@@ -100,6 +102,20 @@ export function PricingPanel({ rentoutId, pricing }: { rentoutId: string; pricin
         <span className="num text-right text-ink">{formatCentsINR(pricing.depositTotalCents)}</span>
       </div>
 
+      <button
+        type="button"
+        onClick={() => setEditing((v) => !v)}
+        aria-expanded={editing}
+        className="flex items-center gap-2 self-start rounded-lg border border-line px-3 py-1.5 text-sm font-medium text-ink hover:bg-background"
+      >
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
+          {editing ? <path d="m6 15 6-6 6 6" /> : <path d="m6 9 6 6 6-6" />}
+        </svg>
+        {editing ? "Done editing" : "Edit bill"}
+        {!editing ? <span className="text-xs font-normal text-muted">discount, shipping, labour, GST, round off</span> : null}
+      </button>
+
+      {editing ? (
       <div className="grid grid-cols-2 gap-4">
         <div className="flex min-w-0 flex-col gap-1.5">
           <span className="text-sm font-medium text-ink">Discount</span>
@@ -206,6 +222,7 @@ export function PricingPanel({ rentoutId, pricing }: { rentoutId: string; pricin
           </div>
         </div>
       </div>
+      ) : null}
     </div>
   );
 }
